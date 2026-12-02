@@ -40,7 +40,8 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
     selectedSymbol: selectedInstrument.symbol,
     selectedInstrument,
     providerId,
+    ...(providerId === "alpha-vantage" ? { timeframe: "1D" as const } : {}),
   }),
   setTimeframe: (timeframe) => set({ timeframe }),
-  setProviderId: (providerId) => set({ providerId }),
+  setProviderId: (providerId) => set({ providerId, ...(providerId === "alpha-vantage" ? { timeframe: "1D" as const } : {}) }),
 }));

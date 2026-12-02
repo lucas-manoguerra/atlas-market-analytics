@@ -95,6 +95,7 @@ describe("market symbol directory", () => {
         exchange: "NASDAQ",
         productType: "etf",
         feedAvailable: true,
+        feedLabel: "LIVE",
       }),
     ]);
     expect(payload.unconfiguredProviders).toEqual([]);
@@ -172,6 +173,71 @@ describe("market symbol directory", () => {
     const response = await GET(new Request("http://localhost/api/market/symbols?q=BINGX%3ABTC"));
     const payload = await response.json() as { unconfiguredProviders: string[] };
     expect(payload.unconfiguredProviders).toEqual([]);
+  });
+
+  it("discovers Alpha Vantage equities and ETFs only when explicitly provider-filtered", async () => {
+    vi.stubEnv("ALPHA_VANTAGE_API_KEY", "test-alpha-key");
+    vi.stubEnv("ALPHA_VANTAGE_USAGE", "personal");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get("apikey")).toBe("test-alpha-key");
+      expect(url.searchParams.get("function")).toBe("SYMBOL_SEARCH");
+      return new Response(JSON.stringify({
+        bestMatches: [
+          { "1. symbol": "SPY", "2. name": "SPDR S&P 500 ETF Trust", "3. type": "ETF", "4. region": "United States", "8. currency": "USD" },
+          { "1. symbol": "AAPL", "2. name": "Apple Inc.", "3. type": "Equity", "4. region": "United States", "8. currency": "USD" },
+          { "1. symbol": "SPY", "2. name": "Not an equity", "3. type": "Digital Currency", "4. region": "United States", "8. currency": "USD" },
+        ],
+      }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=ALPHA-VANTAGE%3ASPY"));
+    const payload = await response.json() as {
+      results: Array<{ providerId: string; ticker: string; marketRegion?: string; productType: string; feedAvailable: boolean; feedLabel: string }>;
+      unconfiguredProviders: string[];
+    };
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([
+      expect.objectContaining({
+        providerId: "alpha-vantage",
+        ticker: "SPY",
+        marketRegion: "United States",
+        productType: "etf",
+        feedAvailable: true,
+        feedLabel: "EOD",
+      }),
+    ]);
+    expect(payload.unconfiguredProviders).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("reports Alpha Vantage as unconfigured only when its provider prefix is requested", async () => {
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=ALPHA-VANTAGE%3ASPY"));
+    const payload = await response.json() as { results: unknown[]; unconfiguredProviders: string[] };
+    expect(payload.results).toEqual([]);
+    expect(payload.unconfiguredProviders).toContain("alpha-vantage");
+  });
+
+  it("keeps Alpha Vantage results catalogue-only without the personal-use declaration", async () => {
+    vi.stubEnv("ALPHA_VANTAGE_API_KEY", "test-alpha-key");
+    vi.stubEnv("ALPHA_VANTAGE_USAGE", "commercial");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      bestMatches: [{ "1. symbol": "SPY", "2. name": "SPDR S&P 500 ETF Trust", "3. type": "ETF", "4. region": "United States", "8. currency": "USD" }],
+    }), { status: 200 })));
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=ALPHA-VANTAGE%3ASPY"));
+    const payload = await response.json() as { results: Array<{ feedAvailable: boolean }>; unconfiguredProviders: string[] };
+    expect(payload.results[0]?.feedAvailable).toBe(false);
+    expect(payload.unconfiguredProviders).toContain("alpha-vantage");
+  });
+
+  it("does not spend Alpha Vantage search quota on unfiltered symbol searches", async () => {
+    vi.stubEnv("ALPHA_VANTAGE_API_KEY", "test-alpha-key");
+    vi.stubEnv("ALPHA_VANTAGE_USAGE", "personal");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ bestMatches: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await GET(new Request("http://localhost/api/market/symbols?q=AAPL"));
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("alphavantage.co"));
   });
 
   it("reports a provider outage without fabricating directory entries", async () => {

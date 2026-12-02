@@ -1,7 +1,7 @@
 "use client";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TradingWorkspace } from "./trading-workspace";
 import { useDashboardStore } from "@/store/dashboard-store";
@@ -89,6 +89,25 @@ describe("TradingWorkspace provider selection", () => {
     expect(screen.getByRole("option", { name: /Twelve Data/ })).not.toBeDisabled();
     expect(screen.getByRole("option", { name: "Binance Spot" })).toBeDisabled();
     expect(screen.getAllByText("Invesco QQQ Trust")).toHaveLength(2);
+  });
+
+  it("restricts Alpha Vantage chart controls to daily and weekly intervals", () => {
+    useDashboardStore.setState({
+      selectedSymbol: "SPY",
+      selectedInstrument: {
+        symbol: "SPY", ticker: "SPY", name: "SPDR S&P 500 ETF Trust", category: "Equity", productType: "etf",
+        quoteCurrency: "USD", volumeCurrency: "USD", price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+        marketRegion: "United States", providerSymbol: "SPY",
+      },
+      providerId: "alpha-vantage",
+      timeframe: "1D",
+    });
+    render(<TradingWorkspace />);
+    const timeframeNav = within(screen.getByRole("navigation", { name: "Chart timeframe" }));
+    expect(timeframeNav.getByRole("button", { name: "1D" })).not.toBeDisabled();
+    expect(timeframeNav.getByRole("button", { name: "1W" })).not.toBeDisabled();
+    expect(timeframeNav.getByRole("button", { name: "15m" })).toBeDisabled();
+    expect(timeframeNav.getByRole("button", { name: "1H" })).toBeDisabled();
   });
 
   it("keeps Binance disabled for symbols outside its supported spot coverage", () => {

@@ -22,6 +22,8 @@ interface SymbolSearchResult {
   productType: MarketProductType;
   feedAvailable: boolean;
   category: "Crypto" | "Equity" | "Forex";
+  marketRegion?: string;
+  feedLabel?: "LIVE" | "EOD" | "CATALOG";
 }
 
 const PRODUCT_LABELS: Record<MarketProductType, string> = {
@@ -55,8 +57,9 @@ function marketInstrument(result: SymbolSearchResult): MarketInstrument | null {
     changePercent: 0,
     volume24h: 0,
     marketCap: 0,
-    exchange: result.exchange,
+    exchange: result.exchange || undefined,
     providerSymbol: result.providerSymbol,
+    marketRegion: result.marketRegion,
   };
 }
 
@@ -224,16 +227,16 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                 key={result.id}
                 onClick={() => selectResult(result)}
                 disabled={!canSelect}
-                title={canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
+                title={result.feedLabel === "EOD" ? "Load end-of-day market data" : canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
               >
                 <span className="symbol-result-icon crypto" aria-hidden="true">{result.baseAsset.slice(0, 1)}</span>
                 <span className="symbol-result-name">
                   <strong>{result.ticker}</strong>
                   <small>{result.name} · {PRODUCT_LABELS[result.productType]}</small>
                 </span>
-                <span className="symbol-result-market">{result.exchange}</span>
-                <span className={canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
-                  {canSelect ? "LIVE" : "CATALOG"}
+                <span className="symbol-result-market">{result.exchange || result.marketRegion || result.providerId.toUpperCase()}</span>
+                <span className={result.feedLabel === "EOD" ? "symbol-result-exchange eod" : canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
+                  {result.feedLabel ?? (canSelect ? "LIVE" : "CATALOG")}
                 </span>
               </button>
             );
@@ -251,7 +254,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
           ) : null}
         </div>
         {unconfiguredProviders.length > 0 ? (
-          <div className="symbol-dialog-footer">Not enabled: {unconfiguredProviders.join(", ")} · Configure the server key and confirm a plan with internal display rights.</div>
+          <div className="symbol-dialog-footer">Not enabled: {unconfiguredProviders.join(", ")} · Check provider-specific credentials and usage/licensing settings.</div>
         ) : null}
         {unavailableProviders.length > 0 ? (
           <div className="symbol-dialog-footer">Temporarily unavailable: {unavailableProviders.join(", ")}</div>

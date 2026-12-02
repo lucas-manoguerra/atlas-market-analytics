@@ -48,6 +48,22 @@ describe("GET /api/market", () => {
     });
   });
 
+  it("returns a configuration error when Alpha Vantage is selected without a key", async () => {
+    const response = await GET(new Request("http://localhost/api/market?symbol=SPY&timeframe=1D&provider=alpha-vantage&productType=etf&quoteCurrency=USD&marketRegion=United%20States"));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      error: expect.stringContaining("ALPHA_VANTAGE_API_KEY"),
+    });
+  });
+
+  it("rejects unsupported Alpha Vantage intraday timeframes", async () => {
+    const response = await GET(new Request("http://localhost/api/market?symbol=SPY&timeframe=15m&provider=alpha-vantage&productType=etf"));
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "Alpha Vantage does not support the 15m timeframe",
+    });
+  });
+
   it("rejects invalid product types before resolving provider support", async () => {
     const response = await GET(new Request("http://localhost/api/market?symbol=QQQ&provider=twelve-data&productType=invalid"));
     expect(response.status).toBe(400);

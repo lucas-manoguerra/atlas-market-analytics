@@ -15,10 +15,12 @@ export function useMarketData() {
   if (selectedInstrument.productType) params.set("productType", selectedInstrument.productType);
   if (selectedInstrument.name) params.set("name", selectedInstrument.name);
   if (selectedInstrument.providerSymbol) params.set("providerSymbol", selectedInstrument.providerSymbol);
+  if (selectedInstrument.marketRegion) params.set("marketRegion", selectedInstrument.marketRegion);
+  if (selectedInstrument.quoteCurrency) params.set("quoteCurrency", selectedInstrument.quoteCurrency);
   const key = `/api/market?${params.toString()}`;
 
   return useSWR<MarketSnapshot, Error>(key, fetchMarketSnapshot, {
-    refreshInterval: providerId === "mock" ? 30_000 : providerId === "twelve-data" ? 60_000 : 15_000,
+    refreshInterval: providerId === "mock" ? 30_000 : providerId === "twelve-data" ? 60_000 : providerId === "alpha-vantage" ? 21_600_000 : 15_000,
     revalidateOnFocus: true,
     keepPreviousData: true,
     shouldRetryOnError: false,

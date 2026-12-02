@@ -8,6 +8,7 @@ import { bybitLinearAdapter } from "./bybit-linear-adapter";
 import { mockMarketAdapter } from "./mock-market-adapter";
 import { okxSwapAdapter } from "./okx-swap-adapter";
 import { twelveDataAdapter } from "./twelve-data-adapter";
+import { alphaVantageAdapter } from "./alpha-vantage-adapter";
 
 class MarketDataProviderRegistry {
   private readonly providers = new Map<string, MarketDataProvider>();
@@ -48,6 +49,7 @@ marketDataProviders.register(binanceUsdmFuturesAdapter);
 marketDataProviders.register(bybitLinearAdapter);
 marketDataProviders.register(okxSwapAdapter);
 marketDataProviders.register(twelveDataAdapter);
+marketDataProviders.register(alphaVantageAdapter);
 
 export function registerMarketDataProvider(provider: MarketDataProvider): void {
   marketDataProviders.register(provider);

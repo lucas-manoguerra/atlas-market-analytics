@@ -25,11 +25,13 @@ describe("market data provider registry", () => {
       "bybit-linear",
       "okx-swap",
       "twelve-data",
+      "alpha-vantage",
     ]);
     expect(marketDataProviders.get("binance-usdm-futures").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("bybit-linear").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("okx-swap").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("twelve-data").productTypes).toEqual(["equity", "etf"]);
+    expect(marketDataProviders.get("alpha-vantage").productTypes).toEqual(["equity", "etf"]);
   });
 
   it("rejects unknown provider identifiers", () => {
