@@ -77,7 +77,8 @@ function createResult(
       ? Boolean(getOandaV20Credentials()) && productType === "cfd"
     : providerId === "twelve-data"
     ? Boolean(process.env.TWELVE_DATA_API_KEY) && process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal" &&
-      (productType === "equity" || productType === "etf")
+      (productType === "equity" || productType === "etf" ||
+        (productType === "commodity" && process.env.TWELVE_DATA_COMMODITY_ENTITLEMENT === "internal"))
     : providerId === "alpha-vantage"
       ? Boolean(process.env.ALPHA_VANTAGE_API_KEY) && process.env.ALPHA_VANTAGE_USAGE === "personal" &&
         (productType === "equity" || productType === "etf" || productType === "forex")
@@ -247,7 +248,8 @@ async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
                     ? "spot"
                     : "other";
     const country = text(item.country) ?? undefined;
-    const result = createResult("twelve-data", exchange, symbol, symbol, currency, productType, name, country);
+    const [baseSymbol, pairQuote] = symbol.split("/");
+    const result = createResult("twelve-data", exchange, symbol, baseSymbol ?? symbol, pairQuote ?? currency, productType, name, country);
     return [{ ...result, exchange, ticker: symbol }];
   });
 }

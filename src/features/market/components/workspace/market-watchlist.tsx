@@ -44,7 +44,7 @@ export function MarketWatchlist() {
         {[...MARKET_CATALOG.map((item) => item.symbol === selectedInstrument.symbol ? selectedInstrument : item), ...(MARKET_CATALOG.some((item) => item.symbol === selectedInstrument.symbol) ? [] : [selectedInstrument])].map((instrument) => {
           const isSelected = selectedSymbol === instrument.symbol;
           const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
-            (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
+            (!(instrument.productType === "equity" || instrument.productType === "etf" || instrument.productType === "commodity") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
             (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
             ? data : undefined;
           const matchingStreamQuote = isSelected && streamQuote?.symbol === (instrument.providerSymbol ?? instrument.symbol) ? streamQuote : null;
@@ -99,7 +99,7 @@ export function MarketWatchlist() {
         </div>
         {[selectedInstrument].filter((instrument) => instrument.symbol === selectedSymbol).map((instrument) => {
           const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
-            (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
+            (!(instrument.productType === "equity" || instrument.productType === "etf" || instrument.productType === "commodity") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
             (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
             ? data : undefined;
           const matchingStreamQuote = streamQuote?.symbol === (instrument.providerSymbol ?? instrument.symbol) ? streamQuote : null;

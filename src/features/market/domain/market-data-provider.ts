@@ -62,7 +62,7 @@ export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "binance-usdm-futures", displayName: "Binance USDⓈ-M Perpetual", marketType: "perpetual" },
   { id: "bybit-linear", displayName: "Bybit Linear Perpetual", marketType: "perpetual" },
   { id: "okx-swap", displayName: "OKX Perpetual Swap", marketType: "perpetual" },
-  { id: "twelve-data", displayName: "Twelve Data · Equities & ETFs", marketType: "equities" },
+  { id: "twelve-data", displayName: "Twelve Data · Equities, ETFs & Commodities", marketType: "multi-asset" },
   { id: "alpha-vantage", displayName: "Alpha Vantage · EOD Equities, ETFs & Forex", marketType: "multi-asset", supportedTimeframes: ["1D", "1W"] },
   { id: "capital-com", displayName: "Capital.com · CFDs", marketType: "cfds" },
   { id: "oanda-v20", displayName: "OANDA v20 · CFDs", marketType: "cfds" },
