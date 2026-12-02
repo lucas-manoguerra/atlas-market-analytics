@@ -74,7 +74,7 @@ function createResult(
       (productType === "equity" || productType === "etf")
     : providerId === "alpha-vantage"
       ? Boolean(process.env.ALPHA_VANTAGE_API_KEY) && process.env.ALPHA_VANTAGE_USAGE === "personal" &&
-        (productType === "equity" || productType === "etf")
+        (productType === "equity" || productType === "etf" || productType === "forex")
       : ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId);
   return {
     id: `${providerId}:${exchange}:${providerSymbol}`,
@@ -230,6 +230,14 @@ async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
 async function loadAlphaVantage(term: string): Promise<DiscoveredMarketSymbol[]> {
   const apiKey = process.env.ALPHA_VANTAGE_API_KEY;
   if (!apiKey) return [];
+  // Alpha Vantage FX endpoints accept ISO-style three-letter currency pairs directly;
+  // do not spend a SYMBOL_SEARCH request for a pair the user explicitly entered.
+  if (/^[A-Z]{6}$/.test(term)) {
+    const base = term.slice(0, 3);
+    const quote = term.slice(3, 6);
+    const result = createResult("alpha-vantage", "FOREX", term, base, quote, "forex", `${base} / ${quote}`);
+    return [{ ...result, id: `alpha-vantage:FOREX:${term}`, ticker: term }];
+  }
   const params = new URLSearchParams({ function: "SYMBOL_SEARCH", keywords: term, apikey: apiKey });
   const response = await fetch("https://www.alphavantage.co/query?" + params.toString(), {
     method: "GET",
