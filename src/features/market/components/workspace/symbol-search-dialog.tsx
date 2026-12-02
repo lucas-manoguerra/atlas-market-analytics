@@ -21,7 +21,7 @@ interface SymbolSearchResult {
   quoteAsset: string;
   productType: MarketProductType;
   feedAvailable: boolean;
-  category: "Crypto" | "Equity" | "Forex" | "CFD";
+  category: "Crypto" | "Equity" | "Forex" | "CFD" | "Index" | "Commodity" | "Fund" | "Fixed Income" | "Other";
   marketRegion?: string;
   feedLabel?: "LIVE" | "EOD" | "PERIODIC" | "DELAYED" | "CATALOG";
 }
@@ -35,6 +35,11 @@ const PRODUCT_LABELS: Record<MarketProductType, string> = {
   etf: "ETF",
   cfd: "CFD",
   forex: "FOREX",
+  index: "INDEX",
+  commodity: "COMMODITY",
+  "mutual-fund": "MUTUAL FUND",
+  "fixed-income": "FIXED INCOME",
+  other: "OTHER",
 };
 
 function marketInstrument(result: SymbolSearchResult): MarketInstrument | null {
@@ -158,7 +163,12 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
       (category === "CRYPTO" && result.category === "Crypto") ||
       (category === "STOCKS" && result.productType === "equity") ||
       (category === "ETFS" && result.productType === "etf") ||
-      (category === "CFDS" && result.productType === "cfd");
+      (category === "CFDS" && result.productType === "cfd") ||
+      (category === "INDICES" && result.productType === "index") ||
+      (category === "COMMODITIES" && result.productType === "commodity") ||
+      (category === "FUNDS" && result.productType === "mutual-fund") ||
+      (category === "BONDS" && result.productType === "fixed-income") ||
+      (category === "OTHER" && result.productType === "other");
     return categoryMatches;
   });
 
@@ -174,7 +184,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [filteredResults, onClose, selectResult]);
 
-  const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO", "STOCKS", "ETFS", "CFDS"];
+  const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO", "STOCKS", "ETFS", "INDICES", "COMMODITIES", "FUNDS", "BONDS", "CFDS", "OTHER"];
 
   return (
     <div className="symbol-dialog-backdrop" onMouseDown={(event) => {
@@ -208,7 +218,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
               className={category === item ? "active" : ""}
               onClick={() => setCategory(item)}
             >
-              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : item === "ETFS" ? "ETFs" : "CFDs"}
+              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : item === "ETFS" ? "ETFs" : item === "INDICES" ? "Índices" : item === "COMMODITIES" ? "Materias primas" : item === "FUNDS" ? "Fondos" : item === "BONDS" ? "Renta fija" : item === "CFDS" ? "CFDs" : "Otros"}
             </button>
           ))}
         </nav>

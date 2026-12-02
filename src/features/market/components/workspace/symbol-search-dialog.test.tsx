@@ -159,6 +159,26 @@ describe("SymbolSearchDialog", () => {
     expect(screen.getByText("BINGX")).toBeInTheDocument();
   });
 
+  it("filters the expanded Twelve Data catalogue while keeping unsupported asset classes disabled", async () => {
+    const discovered = [
+      { id: "twelve-data:INDEX:GOLDIDX", providerId: "twelve-data", exchange: "INDEX", ticker: "GOLDIDX", providerSymbol: "GOLDIDX", name: "Gold Index", baseAsset: "GOLDIDX", quoteAsset: "USD", productType: "index", feedAvailable: false, feedLabel: "CATALOG", category: "Index" },
+      { id: "twelve-data:COMMODITY:GOLD", providerId: "twelve-data", exchange: "COMMODITY", ticker: "GOLD", providerSymbol: "GOLD", name: "Gold Spot", baseAsset: "GOLD", quoteAsset: "USD", productType: "commodity", feedAvailable: false, feedLabel: "CATALOG", category: "Commodity" },
+      { id: "twelve-data:FUND:GOLDMF", providerId: "twelve-data", exchange: "OTC", ticker: "GOLDMF", providerSymbol: "GOLDMF", name: "Gold Mutual Fund", baseAsset: "GOLDMF", quoteAsset: "USD", productType: "mutual-fund", feedAvailable: false, feedLabel: "CATALOG", category: "Fund" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ results: discovered, nextOffset: null }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    })));
+    const user = userEvent.setup();
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+
+    const indexOption = await screen.findByRole("option", { name: /GOLDIDX.*CATALOG/ });
+    expect(indexOption).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Índices" }));
+    expect(screen.getByRole("option", { name: /GOLDIDX.*CATALOG/ })).toBeDisabled();
+    expect(screen.queryByRole("option", { name: /GOLDMF/ })).not.toBeInTheDocument();
+  });
+
   it("closes with Escape", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

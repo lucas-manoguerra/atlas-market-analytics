@@ -4,7 +4,7 @@ export type MarketSymbol = (typeof MARKET_SYMBOLS)[number] | (string & {});
 export const TIMEFRAMES = ["1m", "5m", "15m", "1H", "4H", "1D", "1W"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
 
-export type MarketProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "cfd" | "forex";
+export type MarketProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "cfd" | "forex" | "index" | "commodity" | "mutual-fund" | "fixed-income" | "other";
 
 export const BINANCE_SUPPORTED_SYMBOLS = ["BTCUSD", "ETHUSD", "SOLUSD"] as const satisfies readonly MarketSymbol[];
 
@@ -25,7 +25,7 @@ export interface MarketInstrument {
   symbol: MarketSymbol;
   ticker: string;
   name: string;
-  category: "Crypto" | "Equity" | "Forex" | "CFD";
+  category: "Crypto" | "Equity" | "Forex" | "CFD" | "Index" | "Commodity" | "Fund" | "Fixed Income" | "Other";
   productType: MarketProductType;
   quoteCurrency: string;
   volumeCurrency: string;
@@ -63,7 +63,8 @@ export function isTimeframe(value: string | null): value is Timeframe {
 export function isMarketProductType(value: unknown): value is MarketProductType {
   return value === "spot" || value === "perpetual" || value === "future" ||
     value === "option" || value === "equity" || value === "etf" ||
-    value === "cfd" || value === "forex";
+    value === "cfd" || value === "forex" || value === "index" || value === "commodity" ||
+    value === "mutual-fund" || value === "fixed-income" || value === "other";
 }
 
 export function isMarketSnapshot(value: unknown): value is MarketSnapshot {

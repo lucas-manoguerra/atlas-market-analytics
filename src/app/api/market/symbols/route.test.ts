@@ -73,7 +73,7 @@ describe("market symbol directory", () => {
       return new Response(JSON.stringify({
         status: "ok",
         data: [
-          { symbol: "QQQ", instrument_name: "Invesco QQQ Trust", exchange: "NASDAQ", currency: "USD", instrument_type: "ETF" },
+          { symbol: "QQQ", instrument_name: "Invesco QQQ Trust", exchange: "NASDAQ", currency: "USD", country: "United States", instrument_type: "ETF" },
           { symbol: "AAPL", instrument_name: "Apple Inc.", exchange: "NASDAQ", currency: "USD", instrument_type: "Common Stock" },
           { symbol: "BTC/USD", instrument_name: "Bitcoin", exchange: "Binance", currency: "USD", instrument_type: "Digital Currency" },
         ],
@@ -94,12 +94,44 @@ describe("market symbol directory", () => {
         ticker: "QQQ",
         exchange: "NASDAQ",
         productType: "etf",
+        marketRegion: "United States",
         feedAvailable: true,
         feedLabel: "LIVE",
       }),
     ]);
     expect(payload.unconfiguredProviders).toEqual([]);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("discovers Twelve Data indices, commodities, funds and fixed income as catalogue-only instruments", async () => {
+    vi.stubEnv("TWELVE_DATA_API_KEY", "test-api-key");
+    vi.stubEnv("TWELVE_DATA_DISPLAY_ENTITLEMENT", "internal");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      status: "ok",
+      data: [
+        { symbol: "GOLDIDX", instrument_name: "Gold Index", exchange: "INDEX", currency: "USD", country: "United States", instrument_type: "Index" },
+        { symbol: "GOLD", instrument_name: "Gold Spot", exchange: "COMMODITY", currency: "USD", country: "Global", instrument_type: "Precious Metal" },
+        { symbol: "GOLDMF", instrument_name: "Gold Mutual Fund", exchange: "OTC", currency: "USD", country: "United States", instrument_type: "Mutual Fund" },
+        { symbol: "GOLDBOND", instrument_name: "Gold Bond", exchange: "OTC", currency: "USD", country: "United States", instrument_type: "Bond" },
+        { symbol: "GOLDW", instrument_name: "Gold Warrant", exchange: "OTC", currency: "USD", country: "United States", instrument_type: "Warrant" },
+      ],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=TWELVE-DATA%3AGOLD"));
+    const payload = await response.json() as {
+      results: Array<{ ticker: string; productType: string; category: string; marketRegion?: string; feedAvailable: boolean; feedLabel: string }>;
+    };
+
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ ticker: "GOLDIDX", productType: "index", category: "Index", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ ticker: "GOLD", productType: "commodity", category: "Commodity", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ ticker: "GOLDMF", productType: "mutual-fund", category: "Fund", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ ticker: "GOLDBOND", productType: "fixed-income", category: "Fixed Income", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ ticker: "GOLDW", productType: "other", category: "Other", feedAvailable: false, feedLabel: "CATALOG" }),
+    ]));
+    expect(payload.results).toHaveLength(5);
   });
 
   it("discovers authenticated Capital.com CFD instruments by broker epic", async () => {
