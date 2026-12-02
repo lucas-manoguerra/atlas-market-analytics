@@ -12,10 +12,13 @@ describe("market domain validators", () => {
     expect(isBinanceSupportedSymbol("EURUSD")).toBe(false);
   });
 
-  it("accepts only supported market symbols", () => {
+  it("accepts safe provider-native symbols without accepting query injection", () => {
     expect(isMarketSymbol("BTCUSD")).toBe(true);
     expect(isMarketSymbol("EURUSD")).toBe(true);
-    expect(isMarketSymbol("BTC")).toBe(false);
+    expect(isMarketSymbol("BTC")).toBe(true);
+    expect(isMarketSymbol("QQQ")).toBe(true);
+    expect(isMarketSymbol("AAPL:NASDAQ")).toBe(true);
+    expect(isMarketSymbol("AAPL&apikey=secret")).toBe(false);
     expect(isMarketSymbol(null)).toBe(false);
   });
 
@@ -35,7 +38,7 @@ describe("market domain validators", () => {
 
   it("rejects snapshots with invalid fields or candle data", () => {
     const snapshot = createMarketSnapshot("ETHUSD", "4H", Date.UTC(2026, 11, 2));
-    const invalidSymbol: unknown = { ...snapshot, symbol: "UNKNOWN" };
+    const invalidSymbol: unknown = { ...snapshot, symbol: "BAD%SYMBOL" };
     const invalidPrice: unknown = { ...snapshot, price: "not-a-number" };
     const invalidCandle: unknown = {
       ...snapshot,

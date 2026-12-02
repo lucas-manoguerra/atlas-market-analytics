@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import type { MarketProductType, MarketSymbol } from "@/features/market/domain/market.types";
-import type { MarketDataProviderId } from "@/features/market/domain/market-data-provider";
+import type { MarketInstrument, MarketProductType } from "@/features/market/domain/market.types";
+import { isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
 import { useDashboardStore } from "@/store/dashboard-store";
 
 interface SymbolSearchDialogProps {
@@ -21,6 +21,7 @@ interface SymbolSearchResult {
   quoteAsset: string;
   productType: MarketProductType;
   feedAvailable: boolean;
+  category: "Crypto" | "Equity" | "Forex";
 }
 
 const PRODUCT_LABELS: Record<MarketProductType, string> = {
@@ -34,12 +35,29 @@ const PRODUCT_LABELS: Record<MarketProductType, string> = {
   forex: "FOREX",
 };
 
-function canonicalSymbol(result: SymbolSearchResult): MarketSymbol | null {
-  if (!result.feedAvailable || result.quoteAsset !== "USDT") return null;
-  if (result.baseAsset === "BTC") return "BTCUSD";
-  if (result.baseAsset === "ETH") return "ETHUSD";
-  if (result.baseAsset === "SOL") return "SOLUSD";
-  return null;
+function marketInstrument(result: SymbolSearchResult): MarketInstrument | null {
+  if (!result.feedAvailable || !isMarketDataProviderId(result.providerId)) return null;
+  const canonicalSymbol = result.quoteAsset === "USDT"
+    ? result.baseAsset === "BTC" ? "BTCUSD"
+      : result.baseAsset === "ETH" ? "ETHUSD"
+        : result.baseAsset === "SOL" ? "SOLUSD"
+          : null
+    : null;
+  return {
+    symbol: canonicalSymbol ?? result.providerSymbol,
+    ticker: result.ticker,
+    name: result.name,
+    category: result.category ?? (result.productType === "forex" ? "Forex" : result.productType === "equity" || result.productType === "etf" ? "Equity" : "Crypto"),
+    productType: result.productType,
+    quoteCurrency: result.quoteAsset,
+    volumeCurrency: result.quoteAsset,
+    price: 0,
+    changePercent: 0,
+    volume24h: 0,
+    marketCap: 0,
+    exchange: result.exchange,
+    providerSymbol: result.providerSymbol,
+  };
 }
 
 export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
@@ -47,12 +65,12 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
   const [category, setCategory] = useState("ALL");
   const [results, setResults] = useState<SymbolSearchResult[]>([]);
   const [unavailableProviders, setUnavailableProviders] = useState<string[]>([]);
+  const [unconfiguredProviders, setUnconfiguredProviders] = useState<string[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const setSelectedSymbol = useDashboardStore((state) => state.setSelectedSymbol);
-  const setProviderId = useDashboardStore((state) => state.setProviderId);
+  const setSelectedInstrument = useDashboardStore((state) => state.setSelectedInstrument);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -65,6 +83,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
       setResults([]);
       setNextOffset(null);
       setUnavailableProviders([]);
+      setUnconfiguredProviders([]);
       try {
         const response = await fetch(`/api/market/symbols?q=${encodeURIComponent(query)}`, {
           signal: controller.signal,
@@ -73,9 +92,12 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
         const payload: unknown = await response.json();
         if (!response.ok) throw new Error("Symbol directory request failed");
         if (typeof payload !== "object" || payload === null) throw new Error("Invalid symbol directory response");
-        const candidate = payload as { results?: unknown; unavailableProviders?: unknown; nextOffset?: unknown };
+        const candidate = payload as { results?: unknown; unavailableProviders?: unknown; unconfiguredProviders?: unknown; nextOffset?: unknown };
         setResults(Array.isArray(candidate.results) ? candidate.results as SymbolSearchResult[] : []);
         setNextOffset(typeof candidate.nextOffset === "number" ? candidate.nextOffset : null);
+        setUnconfiguredProviders(Array.isArray(candidate.unconfiguredProviders)
+          ? candidate.unconfiguredProviders.filter((provider): provider is string => typeof provider === "string")
+          : []);
         setUnavailableProviders(Array.isArray(candidate.unavailableProviders)
           ? candidate.unavailableProviders.filter((provider): provider is string => typeof provider === "string")
           : []);
@@ -84,6 +106,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
         setResults([]);
         setNextOffset(null);
         setUnavailableProviders([]);
+        setUnconfiguredProviders([]);
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -119,19 +142,19 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
   }, [loadingMore, nextOffset, query]);
 
   const selectResult = useCallback((result: SymbolSearchResult) => {
-    const symbol = canonicalSymbol(result);
-    if (!symbol) return;
-    setSelectedSymbol(symbol);
-    setProviderId(result.providerId as MarketDataProviderId);
+    const instrument = marketInstrument(result);
+    if (!instrument || !isMarketDataProviderId(result.providerId)) return;
+    setSelectedInstrument(instrument, result.providerId);
     onClose();
-  }, [onClose, setProviderId, setSelectedSymbol]);
+  }, [onClose, setSelectedInstrument]);
 
   const filteredResults = results.filter((result) => {
     const categoryMatches = category === "ALL" ||
       (category === "SPOT" && result.productType === "spot") ||
       (category === "FUTURES" && ["perpetual", "future"].includes(result.productType)) ||
-      (category === "CRYPTO" && result.productType !== "equity" && result.productType !== "etf" &&
-        result.productType !== "cfd" && result.productType !== "forex");
+      (category === "CRYPTO" && result.category === "Crypto") ||
+      (category === "STOCKS" && result.productType === "equity") ||
+      (category === "ETFS" && result.productType === "etf");
     return categoryMatches;
   });
 
@@ -139,7 +162,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
       if (event.key === "Enter") {
-        const firstSelectable = filteredResults.find((result) => canonicalSymbol(result) !== null);
+        const firstSelectable = filteredResults.find((result) => marketInstrument(result) !== null);
         if (firstSelectable) selectResult(firstSelectable);
       }
     };
@@ -147,7 +170,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [filteredResults, onClose, selectResult]);
 
-  const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO"];
+  const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO", "STOCKS", "ETFS"];
 
   return (
     <div className="symbol-dialog-backdrop" onMouseDown={(event) => {
@@ -181,7 +204,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
               className={category === item ? "active" : ""}
               onClick={() => setCategory(item)}
             >
-              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : "Cripto"}
+              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : "ETFs"}
             </button>
           ))}
         </nav>
@@ -190,7 +213,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
         </div>
         <div className="symbol-dialog-results" role="listbox" aria-label="Symbol search results">
           {filteredResults.map((result) => {
-            const canSelect = canonicalSymbol(result) !== null;
+            const canSelect = marketInstrument(result) !== null;
             return (
               <button
                 type="button"
@@ -227,6 +250,9 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
             </button>
           ) : null}
         </div>
+        {unconfiguredProviders.length > 0 ? (
+          <div className="symbol-dialog-footer">Not enabled: {unconfiguredProviders.join(", ")} · Configure the server key and confirm a plan with internal display rights.</div>
+        ) : null}
         {unavailableProviders.length > 0 ? (
           <div className="symbol-dialog-footer">Temporarily unavailable: {unavailableProviders.join(", ")}</div>
         ) : null}

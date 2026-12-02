@@ -62,6 +62,7 @@ export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "binance-usdm-futures", displayName: "Binance USDⓈ-M Perpetual", marketType: "perpetual" },
   { id: "bybit-linear", displayName: "Bybit Linear Perpetual", marketType: "perpetual" },
   { id: "okx-swap", displayName: "OKX Perpetual Swap", marketType: "perpetual" },
+  { id: "twelve-data", displayName: "Twelve Data · Equities & ETFs", marketType: "equities" },
   { id: "mock", displayName: "Atlas Demo", marketType: "demo" },
 ] as const;
 
@@ -80,6 +81,10 @@ export interface MarketDataRequest {
   symbol: MarketSymbol;
   timeframe: Timeframe;
   limit?: number;
+  exchange?: string;
+  productType?: MarketProductType;
+  name?: string;
+  providerSymbol?: string;
 }
 
 export interface MarketQuote {
@@ -98,6 +103,7 @@ export interface MarketDataProvider {
   readonly productTypes: readonly MarketProductType[];
   readonly capabilities: readonly MarketFeedCapability[];
   readonly supportedSymbols: readonly MarketSymbol[];
+  supportsSymbol?(request: MarketDataRequest): boolean;
   getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot>;
   getCandles?(request: MarketDataRequest): Promise<readonly Candle[]>;
   getQuote?(symbol: string): Promise<MarketQuote>;

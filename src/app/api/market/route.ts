@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isMarketSymbol, isTimeframe } from "@/features/market/domain/market.types";
+import { isMarketProductType, isMarketSymbol, isTimeframe } from "@/features/market/domain/market.types";
 import { getMarketDataProvider } from "@/features/market/infrastructure/provider-registry";
 import { MarketDataProviderApiError } from "@/features/market/infrastructure/public-market-data-utils";
 
@@ -8,6 +8,11 @@ export async function GET(request: Request): Promise<NextResponse> {
   const symbolParam = searchParams.get("symbol");
   const timeframeParam = searchParams.get("timeframe") ?? "1D";
   const providerId = searchParams.get("provider") ?? "mock";
+  const exchange = searchParams.get("exchange") ?? undefined;
+  const productTypeParam = searchParams.get("productType");
+  const productType = productTypeParam && isMarketProductType(productTypeParam) ? productTypeParam : undefined;
+  const name = searchParams.get("name") ?? undefined;
+  const providerSymbol = searchParams.get("providerSymbol") ?? undefined;
 
   if (!isMarketSymbol(symbolParam)) {
     return NextResponse.json({ error: "Unsupported or missing market symbol" }, { status: 400 });
@@ -20,17 +25,27 @@ export async function GET(request: Request): Promise<NextResponse> {
   try {
     const provider = getMarketDataProvider(providerId);
 
-    if (!provider.supportedSymbols.includes(symbolParam)) {
+    if (productTypeParam && !productType) {
+      return NextResponse.json({ error: "Unsupported product type" }, { status: 400 });
+    }
+
+    const marketRequest = {
+      symbol: symbolParam,
+      timeframe: timeframeParam,
+      ...(exchange ? { exchange } : {}),
+      ...(productType ? { productType } : {}),
+      ...(name ? { name } : {}),
+      ...(providerSymbol ? { providerSymbol } : {}),
+    };
+
+    if (provider.supportsSymbol ? !provider.supportsSymbol(marketRequest) : !provider.supportedSymbols.includes(symbolParam)) {
       return NextResponse.json(
         { error: `${provider.displayName} does not support ${symbolParam}` },
         { status: 422 },
       );
     }
 
-    const snapshot = await provider.getSnapshot({
-      symbol: symbolParam,
-      timeframe: timeframeParam,
-    });
+    const snapshot = await provider.getSnapshot(marketRequest);
 
     return NextResponse.json({ ...snapshot, providerId: provider.id }, {
       headers: {
@@ -40,7 +55,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     });
   } catch (error: unknown) {
     if (error instanceof MarketDataProviderApiError) {
-      const status = error.upstreamStatus === 429 || error.upstreamStatus === 418
+      const status = error.upstreamStatus === 429 || error.upstreamStatus === 418 || error.upstreamStatus === 503
         ? 503
         : error.upstreamStatus === 422
           ? 422

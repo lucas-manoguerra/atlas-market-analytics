@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET, parseSymbolSearchQuery } from "./route";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("market symbol directory", () => {
   it("normalizes exchange-qualified queries to uppercase", () => {
@@ -16,6 +16,13 @@ describe("market symbol directory", () => {
   it("rejects an empty search", async () => {
     const response = await GET(new Request("http://localhost/api/market/symbols"));
     expect(response.status).toBe(400);
+  });
+
+  it("rejects oversized and unsafe symbol search terms", async () => {
+    const unsafe = await GET(new Request("http://localhost/api/market/symbols?q=AAPL%26apikey%3Dsecret"));
+    const oversized = await GET(new Request("http://localhost/api/market/symbols?q=" + "A".repeat(81)));
+    expect(unsafe.status).toBe(400);
+    expect(oversized.status).toBe(400);
   });
 
   it("aggregates public provider directories and preserves feed availability", async () => {
@@ -58,6 +65,65 @@ describe("market symbol directory", () => {
     expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(4);
   });
 
+  it("discovers Twelve Data equities and ETFs with provider-native exchange metadata", async () => {
+    vi.stubEnv("TWELVE_DATA_API_KEY", "test-api-key");
+    vi.stubEnv("TWELVE_DATA_DISPLAY_ENTITLEMENT", "internal");
+    const fetchMock = vi.fn(async ( _input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.headers).toMatchObject({ Authorization: "apikey test-api-key" });
+      return new Response(JSON.stringify({
+        status: "ok",
+        data: [
+          { symbol: "QQQ", instrument_name: "Invesco QQQ Trust", exchange: "NASDAQ", currency: "USD", instrument_type: "ETF" },
+          { symbol: "AAPL", instrument_name: "Apple Inc.", exchange: "NASDAQ", currency: "USD", instrument_type: "Common Stock" },
+          { symbol: "BTC/USD", instrument_name: "Bitcoin", exchange: "Binance", currency: "USD", instrument_type: "Digital Currency" },
+        ],
+      }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=TWELVE%20DATA%3AQQQ"));
+    const payload = await response.json() as {
+      results: Array<{ providerId: string; ticker: string; exchange: string; productType: string; feedAvailable: boolean }>;
+      unconfiguredProviders: string[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([
+      expect.objectContaining({
+        providerId: "twelve-data",
+        ticker: "QQQ",
+        exchange: "NASDAQ",
+        productType: "etf",
+        feedAvailable: true,
+      }),
+    ]);
+    expect(payload.unconfiguredProviders).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("reports Twelve Data as unconfigured when no server API key is present", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=AAPL"));
+    const payload = await response.json() as { unconfiguredProviders: string[] };
+    expect(payload.unconfiguredProviders).toContain("twelve-data");
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("twelvedata"));
+  });
+
+  it("keeps Twelve Data catalogue-only when its key lacks display entitlement", async () => {
+    vi.stubEnv("TWELVE_DATA_API_KEY", "test-api-key");
+    vi.stubEnv("TWELVE_DATA_DISPLAY_ENTITLEMENT", "non-display");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      status: "ok",
+      data: [{ symbol: "QQQ", instrument_name: "Invesco QQQ Trust", exchange: "NASDAQ", currency: "USD", instrument_type: "ETF" }],
+    }), { status: 200 })));
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=TWELVE-DATA%3AQQQ"));
+    const payload = await response.json() as { results: Array<{ feedAvailable: boolean }>; unconfiguredProviders: string[] };
+    expect(payload.results).toHaveLength(1);
+    expect(payload.results[0]?.feedAvailable).toBe(false);
+    expect(payload.unconfiguredProviders).toContain("twelve-data");
+  });
+
   it("filters by exchange prefix and provider-native perpetual ticker", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({
       code: 0,
@@ -98,9 +164,19 @@ describe("market symbol directory", () => {
     expect(secondPayload.nextOffset).toBeNull();
   });
 
+  it("does not report Twelve Data configuration warnings for an explicitly filtered crypto exchange", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      code: 0,
+      data: [{ symbol: "BTC-USDT", asset: "BTC", currency: "USDT", status: 1 }],
+    }), { status: 200 })));
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=BINGX%3ABTC"));
+    const payload = await response.json() as { unconfiguredProviders: string[] };
+    expect(payload.unconfiguredProviders).toEqual([]);
+  });
+
   it("reports a provider outage without fabricating directory entries", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("upstream unavailable", { status: 503 })));
-    const response = await GET(new Request("http://localhost/api/market/symbols?q=BINGX%3ABTCUSDT.P"));
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=BINGX%3ABTC"));
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: "All selected provider symbol directories are temporarily unavailable",
