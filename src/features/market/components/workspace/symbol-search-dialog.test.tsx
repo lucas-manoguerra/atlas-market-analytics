@@ -9,6 +9,8 @@ const directoryResults = [
   { id: "binance-spot:BTCUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "BTCUSDT", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
   { id: "binance-usdm-futures:BTCUSDT", providerId: "binance-usdm-futures", exchange: "BINANCE", ticker: "BTCUSDT.P", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true, category: "Crypto" },
   { id: "bingx-swap:BTC-USDT", providerId: "bingx-swap", exchange: "BINGX", ticker: "BTCUSDT.P", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true, category: "Crypto" },
+  { id: "bybit-spot:BTCUSDT", providerId: "bybit-spot", exchange: "BYBIT", ticker: "BTCUSDT", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
+  { id: "okx-spot:BTC-USDT", providerId: "okx-spot", exchange: "OKX", ticker: "BTC-USDT", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
   { id: "binance-spot:ETHUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "ETHUSDT", providerSymbol: "ETHUSDT", name: "ETH / USDT", baseAsset: "ETH", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
 ];
 
@@ -28,7 +30,7 @@ describe("SymbolSearchDialog", () => {
     const onClose = vi.fn();
     render(<SymbolSearchDialog onClose={onClose} />);
 
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(6));
     await user.click(screen.getByRole("option", { name: /ETHUSDT.*BINANCE.*LIVE/ }));
 
     expect(useDashboardStore.getState().selectedSymbol).toBe("ETHUSD");
@@ -46,7 +48,7 @@ describe("SymbolSearchDialog", () => {
     await user.type(input, "binance:btcusdt.p");
 
     expect(input).toHaveValue("BINANCE:BTCUSDT.P");
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(6));
     await user.click(screen.getByRole("option", { name: /BTCUSDT\.P.*BINANCE.*LIVE/ }));
 
     expect(useDashboardStore.getState().selectedSymbol).toBe("BTCUSD");
@@ -173,6 +175,22 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("selects Bybit Spot with its native symbol and spot product type", async () => {
+    const user = userEvent.setup();
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+    await user.click(await screen.findByRole("option", { name: /BYBIT.*LIVE/ }));
+    expect(useDashboardStore.getState().providerId).toBe("bybit-spot");
+    expect(useDashboardStore.getState().selectedInstrument).toMatchObject({ exchange: "BYBIT", productType: "spot", providerSymbol: "BTCUSDT" });
+  });
+
+  it("selects OKX Spot with its exchange-native instrument id", async () => {
+    const user = userEvent.setup();
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+    await user.click(await screen.findByRole("option", { name: /OKX.*LIVE/ }));
+    expect(useDashboardStore.getState().providerId).toBe("okx-spot");
+    expect(useDashboardStore.getState().selectedInstrument).toMatchObject({ exchange: "OKX", productType: "spot", providerSymbol: "BTC-USDT" });
+  });
+
   it("selects a connected BingX perpetual instrument using its native contract symbol", async () => {
     const user = userEvent.setup();
     render(<SymbolSearchDialog onClose={vi.fn()} />);
@@ -235,9 +253,9 @@ describe("SymbolSearchDialog", () => {
     const user = userEvent.setup();
     render(<SymbolSearchDialog onClose={vi.fn()} />);
 
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(6));
     await user.click(screen.getByRole("button", { name: "Load more symbols" }));
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(8));
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(12));
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("offset=100"), expect.any(Object));
   });
 
