@@ -1,0 +1,290 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  AlignJustify,
+  Bell,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  Database,
+  LineChart,
+  Maximize2,
+  MoreHorizontal,
+  Search,
+  Settings2,
+  SlidersHorizontal,
+  Sparkles,
+  SquareStack,
+  Star,
+} from "lucide-react";
+import { useDashboardStore } from "@/store/dashboard-store";
+import { MARKET_CATALOG, TIMEFRAMES } from "@/features/market/domain/market.types";
+import { useMarketData } from "@/features/market/hooks/use-market-data";
+import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
+import { CandlestickChart, type ChartMode } from "@/features/market/components/candlestick-chart";
+import { BottomPanel } from "./bottom-panel";
+import { DrawingToolbar, type DrawingTool } from "./drawing-toolbar";
+import { MarketWatchlist } from "./market-watchlist";
+import { SymbolSearchDialog } from "./symbol-search-dialog";
+
+type ChartRange = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "All";
+
+const CHART_RANGES: Array<{ id: ChartRange; bars: number }> = [
+  { id: "1D", bars: 24 },
+  { id: "5D", bars: 40 },
+  { id: "1M", bars: 80 },
+  { id: "3M", bars: 120 },
+  { id: "6M", bars: 144 },
+  { id: "YTD", bars: 160 },
+  { id: "1Y", bars: 160 },
+  { id: "5Y", bars: 160 },
+  { id: "All", bars: 160 },
+];
+
+const TOOL_LABELS: Record<DrawingTool, string> = {
+  cursor: "Cursor",
+  crosshair: "Crosshair",
+  trendline: "Trend line",
+  horizontal: "Horizontal line",
+  fib: "Fibonacci retracement",
+  brush: "Brush",
+  text: "Text note",
+  measure: "Measure",
+  magnet: "Magnet mode",
+  hide: "Hide drawings",
+  delete: "Remove drawings",
+};
+
+export function TradingWorkspace() {
+  const selectedSymbol = useDashboardStore((state) => state.selectedSymbol);
+  const timeframe = useDashboardStore((state) => state.timeframe);
+  const setTimeframe = useDashboardStore((state) => state.setTimeframe);
+  const instrument = useMemo(
+    () => MARKET_CATALOG.find((item) => item.symbol === selectedSymbol) ?? MARKET_CATALOG[0],
+    [selectedSymbol],
+  );
+  const { data, error, isLoading } = useMarketData();
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
+  const [chartMode, setChartMode] = useState<ChartMode>("candles");
+  const [chartRange, setChartRange] = useState<ChartRange>("All");
+  const [showVolume, setShowVolume] = useState(true);
+  const [showSma, setShowSma] = useState(false);
+  const [indicatorMenuOpen, setIndicatorMenuOpen] = useState(false);
+  const [activeRightPanel, setActiveRightPanel] = useState<"watchlist" | "details">("watchlist");
+  const [notification, setNotification] = useState("All systems operational");
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      const isTyping = target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+      if ((event.key === "/" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")) && !isTyping) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+        setIndicatorMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  const positive = (data?.changePercent ?? instrument.changePercent) >= 0;
+  const activePrice = data?.price ?? instrument.price;
+
+  return (
+    <main className="trading-terminal">
+      <header className="terminal-topbar">
+        <Link className="terminal-brand" href="/" aria-label="Atlas terminal home">
+          <span className="terminal-brand-mark">A</span>
+          <span>ATLAS</span>
+        </Link>
+        <span className="terminal-topbar-divider" aria-hidden="true" />
+        <button type="button" className="terminal-symbol-picker" onClick={() => setSearchOpen(true)}>
+          <span className="terminal-symbol-avatar">{instrument.ticker.slice(0, 1)}</span>
+          <span className="terminal-symbol-copy">
+            <strong>{instrument.ticker}</strong>
+            <small>{instrument.category === "Crypto" ? "BINANCE" : instrument.category === "Forex" ? "OANDA" : "NASDAQ"}</small>
+          </span>
+          <ChevronDown size={13} />
+        </button>
+        <button type="button" className="terminal-search-shortcut" onClick={() => setSearchOpen(true)}>
+          <Search size={14} />
+          <span>Search markets</span>
+          <kbd>/</kbd>
+        </button>
+        <span className="terminal-topbar-divider hide-compact" aria-hidden="true" />
+        <nav className="terminal-timeframes" aria-label="Chart timeframe">
+          {TIMEFRAMES.map((item) => (
+            <button
+              type="button"
+              key={item}
+              className={timeframe === item ? "terminal-timeframe active" : "terminal-timeframe"}
+              aria-pressed={timeframe === item}
+              onClick={() => setTimeframe(item)}
+            >
+              {item}
+            </button>
+          ))}
+          <button type="button" className="terminal-timeframe-more" aria-label="More timeframes"><ChevronDown size={13} /></button>
+        </nav>
+        <div className="terminal-topbar-spacer" />
+        <div className="terminal-main-actions">
+          <button
+            type="button"
+            className="terminal-toolbar-button"
+            onClick={() => setChartMode((mode) => mode === "candles" ? "line" : "candles")}
+            title={chartMode === "candles" ? "Switch to line chart" : "Switch to candlestick chart"}
+          >
+            <LineChart size={15} /><span>{chartMode === "candles" ? "Candles" : "Line"}</span><ChevronDown size={12} />
+          </button>
+          <div className="terminal-menu-anchor">
+            <button
+              type="button"
+              className={indicatorMenuOpen ? "terminal-toolbar-button active" : "terminal-toolbar-button"}
+              onClick={() => setIndicatorMenuOpen((open) => !open)}
+              aria-expanded={indicatorMenuOpen}
+            >
+              <Activity size={15} /><span>Indicators</span>
+            </button>
+            {indicatorMenuOpen ? (
+              <div className="terminal-indicator-menu">
+                <strong>Chart indicators</strong>
+                <label><input type="checkbox" checked={showVolume} onChange={(event) => setShowVolume(event.target.checked)} /> Volume</label>
+                <label><input type="checkbox" checked={showSma} onChange={(event) => setShowSma(event.target.checked)} /> Moving average · SMA 20</label>
+                <small>Changes are applied directly to the chart.</small>
+              </div>
+            ) : null}
+          </div>
+          <Link className="terminal-toolbar-button provider-shortcut" href="/providers">
+            <Database size={15} /><span>Data sources</span>
+          </Link>
+          <button type="button" className="terminal-icon-button hide-wide" aria-label="Chart settings" title="Chart settings"><Settings2 size={16} /></button>
+          <button type="button" className="terminal-icon-button" aria-label="Notifications" title="Notifications"><Bell size={16} /></button>
+        </div>
+      </header>
+
+      <div className="terminal-subbar">
+        <div className="subbar-symbol-info">
+          <strong>{instrument.name}</strong>
+          <span>{instrument.ticker}</span>
+          <span className="subbar-exchange">{instrument.category === "Crypto" ? "BINANCE" : instrument.category === "Forex" ? "OANDA" : "NASDAQ"}</span>
+        </div>
+        <span className="subbar-separator" />
+        <span className="subbar-live"><span /> DEMO DATA</span>
+        <div className="subbar-spacer" />
+        <button className="subbar-action" type="button" onClick={() => setNotification("Alert builder is part of the next analysis module.")}><Bell size={13} /> Alert</button>
+        <button className="subbar-action" type="button" onClick={() => setNotification("Snapshot export will be enabled with workspace persistence.")}><Maximize2 size={13} /> Snapshot</button>
+        <button className="subbar-icon" type="button" aria-label="More chart actions"><MoreHorizontal size={17} /></button>
+      </div>
+
+      <div className="terminal-workspace">
+        <DrawingToolbar activeTool={activeTool} onSelect={(tool) => {
+          setActiveTool(tool);
+          setNotification(tool === "cursor" ? "Cursor selected" : `${TOOL_LABELS[tool]} selected · drawing interaction is next`);
+        }} />
+
+        <section className="terminal-chart-column" aria-label="Chart workspace">
+          <div className="terminal-chart-head">
+            <div className="terminal-chart-instrument">
+              <span className={`terminal-chart-coin ${instrument.category.toLowerCase()}`}>{instrument.ticker.slice(0, 1)}</span>
+              <div>
+                <strong>{instrument.ticker}</strong>
+                <small>{instrument.name} · {instrument.category === "Crypto" ? "Spot" : instrument.category === "Forex" ? "FX" : "Stock"}</small>
+              </div>
+              <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
+            </div>
+            <div className="terminal-price-summary">
+              <strong>{formatCurrency(activePrice, { maximumFractionDigits: selectedSymbol === "EURUSD" ? 4 : 2 })}</strong>
+              <span className={positive ? "positive" : "negative"}>{formatPercent(data?.changePercent ?? instrument.changePercent)}</span>
+            </div>
+            <div className="terminal-ohlc">
+              <span>O <b>{data?.candles.at(-1)?.open.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>H <b>{data?.candles.at(-1)?.high.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>L <b>{data?.candles.at(-1)?.low.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>C <b>{data?.candles.at(-1)?.close.toLocaleString("en-US") ?? "—"}</b></span>
+            </div>
+          </div>
+
+          <div className="terminal-chart-stage">
+            {error ? (
+              <div className="terminal-chart-state error" role="alert">
+                <strong>Market data unavailable</strong><span>{error.message}</span>
+              </div>
+            ) : isLoading && !data ? (
+              <div className="terminal-chart-state" role="status">Loading market data…</div>
+            ) : data ? (
+              <CandlestickChart
+                candles={data.candles}
+                symbol={instrument.ticker}
+                mode={chartMode}
+                showSma={showSma}
+                showVolume={showVolume}
+                visibleBars={CHART_RANGES.find((item) => item.id === chartRange)?.bars}
+              />
+            ) : null}
+            <div className="chart-provider-watermark">ATLAS <span>·</span> SIMULATED FEED</div>
+          </div>
+
+          <div className="terminal-chart-bottomline">
+            <div className="chart-range-presets">
+              <span>Range</span>
+              {CHART_RANGES.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={chartRange === item.id ? "active" : ""}
+                  aria-pressed={chartRange === item.id}
+                  onClick={() => setChartRange(item.id)}
+                >
+                  {item.id}
+                </button>
+              ))}
+            </div>
+            <div className="chart-timezone"><Clock3 size={12} /> UTC</div>
+          </div>
+          <BottomPanel />
+        </section>
+
+        <aside className="terminal-right-dock" aria-label="Market side panel">
+          <div className="terminal-right-rail">
+            <button type="button" className={activeRightPanel === "watchlist" ? "right-rail-button active" : "right-rail-button"} aria-label="Watchlist and symbol details" onClick={() => setActiveRightPanel("watchlist")}><AlignJustify size={17} /></button>
+            <button type="button" className={activeRightPanel === "details" ? "right-rail-button active" : "right-rail-button"} aria-label="Market details" onClick={() => setActiveRightPanel("details")}><SquareStack size={17} /></button>
+            <Link className="right-rail-button" href="/providers" aria-label="Provider catalogue"><Database size={17} /></Link>
+            <button type="button" className="right-rail-button" aria-label="Help and keyboard shortcuts" onClick={() => setNotification("Keyboard shortcuts: / opens market search · Esc closes dialogs.")}><CircleHelp size={17} /></button>
+            <div className="right-rail-spacer" />
+            <button type="button" className="right-rail-button" aria-label="Workspace settings" onClick={() => setNotification("Workspace settings are coming in a later iteration.")}><SlidersHorizontal size={17} /></button>
+          </div>
+          <div className="terminal-right-panel">
+            {activeRightPanel === "watchlist" ? (
+              <MarketWatchlist />
+            ) : (
+              <div className="terminal-details-empty">
+                <Sparkles size={20} />
+                <strong>Market details</strong>
+                <span>Fundamentals, news, and instrument metadata will appear here when the selected provider supports them.</span>
+                <Link href="/providers">Explore compatible providers</Link>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <footer className="terminal-statusbar">
+        <span><span className="terminal-status-dot" /> {notification}</span>
+        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>SIMULATED DATA</span><span>UTC</span></span>
+      </footer>
+
+      {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}
+    </main>
+  );
+}

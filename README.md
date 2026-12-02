@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Atlas — Market Analytics
 
-## Getting Started
+A modular trading workstation built with Next.js App Router, TypeScript, Tailwind CSS, HeroUI, Lightweight Charts, SWR, Zustand and Vitest.
 
-First, run the development server:
+## Getting started
+
+Requirements: Node.js 22.12.0+ and pnpm 12.16.1 (the exact version is pinned in `package.json`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install --frozen-lockfile
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Routes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `/`: Trading workspace with chart, drawing toolbar, watchlist and symbol details.
+- `/providers`: Provider discovery catalogue and comparison shortlist.
+- `/api/market`: Server-side market data route with provider selection via `?provider=<id>`.
 
-## Learn More
+## Trading workspace
 
-To learn more about Next.js, take a look at the following resources:
+The terminal uses a TradingView Supercharts-inspired composition: top symbol/timeframe/indicator toolbar, left drawing-tool rail, central chart, right watchlist/detail dock and bottom analysis tabs. Atlas retains its own identity and does not use TradingView's proprietary branding or charting assets.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Implemented chart interactions include symbol search (`/` or `Ctrl/Cmd+K`), timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The current drawing toolbar and bottom analysis panels are UI scaffolds: selecting a drawing tool updates the active state, but the drawing primitives, Pine editor, strategy testing, broker execution and persistent workspace layouts are not implemented yet.
 
-## Deploy on Vercel
+## Provider ecosystem
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The directory snapshot is sourced from [Awesome Trading Services, Market Data APIs & Crypto Analytics](https://github.com/lentrade/trading-awesome), commit `a6bc8a6`, under CC0-1.0. The checked-in snapshot contains 207 ecosystem entries across data vendors, exchanges, brokers, research, analytics and infrastructure. It currently classifies 32 entries under market data and 8 under crypto exchanges.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**This is a discovery catalogue, not 207 production feeds.** Its entries are not all interchangeable market-data APIs. The UI supports search, category filtering, pagination (30 entries per page) and a comparison shortlist of up to four vendors. Source metadata is shown as supplied; current pricing, product availability, rate limits, market entitlements, latency and redistribution rights must be verified with each vendor before a commercial integration.
+
+## Provider adapter architecture
+
+- `features/market/domain/market-data-provider.ts`: internal provider contract and market data request/quote types.
+- `features/market/infrastructure/provider-registry.ts`: server-side adapter registry.
+- `features/market/infrastructure/mock-market-adapter.ts`: the only adapter currently registered.
+- `features/providers/data/trading-services.catalog.json`: public discovery metadata, separate from the active adapter registry.
+
+The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. Real vendors must be integrated through explicit adapters, credential management, symbol mapping, rate-limit handling, retry/reconnection policy, entitlements and provider-specific tests.
+
+## Architecture
+
+- `src/app`: App Router pages, layout and HTTP handlers.
+- `src/features/market/domain`: market models, contracts and business rules.
+- `src/features/market/infrastructure`: provider adapters and registry.
+- `src/features/market/hooks`: SWR hooks.
+- `src/features/market/components`: chart and workstation UI.
+- `src/features/providers`: provider discovery catalogue and comparison UX.
+- `src/features/watchlist`: watchlist feature.
+- `src/store`: small cross-feature Zustand state.
+- `src/shared`: shared utilities.
+
+Domain modules must not import UI or transport layers. External responses are treated as `unknown` and validated at boundaries. TypeScript strict mode is enabled and explicit `any` is prohibited by ESLint.
+
+## Quality checks
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:coverage
+pnpm build
+pnpm peers check
+pnpm check
+```
+
+Current tests cover domain validation and candle invariants, provider registry behaviour, API boundaries, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
+
+## Market data notice
+
+The registered feed currently returns **deterministic simulated data**. It is intended for UI development and testing only, not trading, investment decisions or backtesting. No exchange or vendor API credentials are configured.
+
+## Repository workflow
+
+Atlas is maintained by one developer and uses one focused pull request per task. Do not push task work directly to `main`, stack multiple PRs for the same task, or mix unrelated work.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, Conventional Commits, local checks and the single-PR process.
+- Read [the development workflow](docs/development/workflow.md) for the recommended `git` and `gh` commands.
+- Read [the architecture overview](docs/architecture/overview.md) and [ADR 0001](docs/decisions/0001-market-data-adapters.md) before changing provider boundaries.
+- Pull requests use the repository template and run the GitHub Actions quality workflow.
+
+Use the GitHub CLI (`gh`) for repository and pull-request operations. Keep API tokens and vendor credentials out of commits, issue bodies, PR descriptions and browser bundles.

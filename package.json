@@ -1,27 +1,58 @@
 {
-  "name": "dash-analitic",
+  "name": "atlas-market-analytics",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.16.1",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {
+    "@heroui/react": "^3.2.8",
+    "@heroui/styles": "^3.2.8",
+    "lightweight-charts": "^5.3.0",
+    "lucide-react": "^1.85.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "swr": "^2.5.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "axe-core": "^4.14.1",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "jsdom": "^31.0.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.16.1"
+  "description": "A modular trading workstation for multi-provider market data analysis, charts and research.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/laralopezdeveloper002-bot/atlas-market-analytics.git"
+  },
+  "bugs": {
+    "url": "https://github.com/laralopezdeveloper002-bot/atlas-market-analytics/issues"
+  },
+  "homepage": "https://github.com/laralopezdeveloper002-bot/atlas-market-analytics",
+  "engines": {
+    "node": ">=22.12.0"
+  }
 }
