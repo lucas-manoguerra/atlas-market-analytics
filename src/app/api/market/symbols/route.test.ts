@@ -212,6 +212,21 @@ describe("market symbol directory", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("discovers explicitly prefixed Alpha Vantage Forex pairs without spending symbol-search quota", async () => {
+    vi.stubEnv("ALPHA_VANTAGE_API_KEY", "test-alpha-key");
+    vi.stubEnv("ALPHA_VANTAGE_USAGE", "personal");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=ALPHA-VANTAGE%3AEURUSD"));
+    const payload = await response.json() as { results: Array<{ providerId: string; ticker: string; baseAsset: string; quoteAsset: string; productType: string; feedLabel: string; feedAvailable: boolean }> };
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([expect.objectContaining({
+      providerId: "alpha-vantage", ticker: "EURUSD", baseAsset: "EUR", quoteAsset: "USD",
+      productType: "forex", feedLabel: "PERIODIC", feedAvailable: true,
+    })]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("reports Alpha Vantage as unconfigured only when its provider prefix is requested", async () => {
     const response = await GET(new Request("http://localhost/api/market/symbols?q=ALPHA-VANTAGE%3ASPY"));
     const payload = await response.json() as { results: unknown[]; unconfiguredProviders: string[] };

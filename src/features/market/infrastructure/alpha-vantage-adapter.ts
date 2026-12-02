@@ -13,13 +13,18 @@ const ALPHA_VANTAGE_TIME_SERIES: Partial<Record<Timeframe, string>> = {
   "1D": "Time Series (Daily)",
   "1W": "Weekly Time Series",
 };
+const ALPHA_VANTAGE_FOREX_TIME_SERIES: Partial<Record<Timeframe, string>> = {
+  "1D": "Time Series FX (Daily)",
+  "1W": "Time Series FX (Weekly)",
+};
 const SUPPORTED_TIMEFRAMES = ["1D", "1W"] as const;
 
 type AlphaVantageFetcher = typeof fetch;
 
 function isSupportedRequest(request: MarketDataRequest): boolean {
   return Boolean(
-    (request.productType === "equity" || request.productType === "etf") &&
+    (request.productType === "equity" || request.productType === "etf" || request.productType === "forex") &&
+    (request.productType !== "forex" || /^[A-Z]{6}$/.test(request.providerSymbol ?? request.symbol)) &&
     /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(request.symbol) &&
     (!request.providerSymbol || /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(request.providerSymbol)),
   );
@@ -36,7 +41,7 @@ function parseDate(value: string): number {
   return Math.floor(timestamp / 1_000);
 }
 
-function parseTimeSeries(payload: unknown, timeframe: Timeframe, limit: number): Candle[] {
+function parseTimeSeries(payload: unknown, timeframe: Timeframe, limit: number, seriesNames: Partial<Record<Timeframe, string>> = ALPHA_VANTAGE_TIME_SERIES): Candle[] {
   const envelope = asRecord(payload, "Alpha Vantage");
   const errorMessage = typeof envelope["Error Message"] === "string" ? envelope["Error Message"] : null;
   if (errorMessage) throw new MarketDataProviderApiError(errorMessage, 422);
@@ -50,7 +55,7 @@ function parseTimeSeries(payload: unknown, timeframe: Timeframe, limit: number):
     throw new MarketDataProviderApiError(rateLimitMessage, 429);
   }
 
-  const seriesName = ALPHA_VANTAGE_TIME_SERIES[timeframe];
+  const seriesName = seriesNames[timeframe];
   if (!seriesName) throw new MarketDataProviderApiError(`Alpha Vantage does not support ${timeframe}`, 422);
   const series = asRecord(envelope[seriesName], "Alpha Vantage");
   const rows = Object.entries(series)
@@ -66,7 +71,7 @@ function parseTimeSeries(payload: unknown, timeframe: Timeframe, limit: number):
     const high = readFiniteNumber(value["2. high"], `candle high at index ${index}`, "Alpha Vantage");
     const low = readFiniteNumber(value["3. low"], `candle low at index ${index}`, "Alpha Vantage");
     const close = readFiniteNumber(value["4. close"], `candle close at index ${index}`, "Alpha Vantage");
-    const volume = readFiniteNumber(value["5. volume"], `candle volume at index ${index}`, "Alpha Vantage");
+    const volume = value["5. volume"] === undefined ? 0 : readFiniteNumber(value["5. volume"], `candle volume at index ${index}`, "Alpha Vantage");
     if (open <= 0 || high < Math.max(open, close) || low > Math.min(open, close) || low <= 0 || volume < 0) {
       throw new MarketDataProviderApiError(`Alpha Vantage returned invalid OHLCV values at index ${index}`);
     }
@@ -126,8 +131,8 @@ export function createAlphaVantageAdapter(
   return {
     id: "alpha-vantage",
     displayName: "Alpha Vantage",
-    assetClasses: ["equities", "etfs"],
-    productTypes: ["equity", "etf"],
+    assetClasses: ["equities", "etfs", "forex"],
+    productTypes: ["equity", "etf", "forex"],
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: [],
     supportsSymbol: (request) => isSupportedRequest(request),
@@ -143,22 +148,32 @@ export function createAlphaVantageAdapter(
         );
       }
       if (!isSupportedRequest(request)) {
-        throw new MarketDataProviderApiError("Alpha Vantage supports valid equity and ETF symbols only", 422);
+        throw new MarketDataProviderApiError("Alpha Vantage supports valid equity, ETF and six-letter FX pair symbols only", 422);
       }
-      if (!ALPHA_VANTAGE_TIME_SERIES[request.timeframe]) {
-        throw new MarketDataProviderApiError("Alpha Vantage free adapter supports daily and weekly candles only", 422);
+      const isForex = request.productType === "forex";
+      if (!(isForex ? ALPHA_VANTAGE_FOREX_TIME_SERIES : ALPHA_VANTAGE_TIME_SERIES)[request.timeframe]) {
+        throw new MarketDataProviderApiError("Alpha Vantage adapter supports daily and weekly candles only", 422);
       }
 
       const symbol = request.providerSymbol ?? request.symbol;
-      const params = new URLSearchParams({
-        function: request.timeframe === "1D" ? "TIME_SERIES_DAILY" : "TIME_SERIES_WEEKLY",
-        symbol,
-        apikey: apiKey,
-      });
-      if (request.timeframe === "1D") params.set("outputsize", "compact");
+      const params = isForex
+        ? new URLSearchParams({
+            function: request.timeframe === "1D" ? "FX_DAILY" : "FX_WEEKLY",
+            from_symbol: symbol.slice(0, 3),
+            to_symbol: symbol.slice(3, 6),
+            apikey: apiKey,
+          })
+        : new URLSearchParams({
+            function: request.timeframe === "1D" ? "TIME_SERIES_DAILY" : "TIME_SERIES_WEEKLY",
+            symbol,
+            apikey: apiKey,
+          });
+      if (request.timeframe === "1D" && !isForex) params.set("outputsize", "compact");
       const url = buildPublicApiUrl(ALPHA_VANTAGE_BASE_URL, "/query", params);
       const payload = await requestAlphaVantage(fetcher, url);
-      const candles = parseTimeSeries(payload, request.timeframe, getSafeCandleLimit(request.limit, 100));
+      const candles = isForex
+        ? parseTimeSeries(payload, request.timeframe, getSafeCandleLimit(request.limit, 100), ALPHA_VANTAGE_FOREX_TIME_SERIES)
+        : parseTimeSeries(payload, request.timeframe, getSafeCandleLimit(request.limit, 100));
       const latest = candles[candles.length - 1];
       const previous = candles[candles.length - 2];
       if (!latest) throw new MarketDataProviderApiError("Alpha Vantage returned no usable candles");
@@ -172,16 +187,16 @@ export function createAlphaVantageAdapter(
         symbol: request.symbol,
         ticker: request.symbol,
         name: request.name ?? request.symbol,
-        category: "Equity",
-        productType: request.productType === "etf" ? "etf" : "equity",
+        category: isForex ? "Forex" : "Equity",
+        productType: isForex ? "forex" : request.productType === "etf" ? "etf" : "equity",
         ...(request.marketRegion ? { marketRegion: request.marketRegion } : {}),
         providerSymbol: symbol,
         providerId: "alpha-vantage",
         quoteCurrency: currency,
-        volumeCurrency: currency,
+        volumeCurrency: isForex ? "" : currency,
         price: latest.close,
         changePercent,
-        // Alpha Vantage volume is quoted in shares; this field represents quote-currency notional.
+        // Alpha Vantage does not provide traded volume for FX pairs.
         volume24h: 0,
         marketCap: 0,
         candles,
