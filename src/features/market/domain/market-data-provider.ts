@@ -24,6 +24,7 @@ export interface MarketDataProvider {
   readonly displayName: string;
   readonly assetClasses: readonly MarketAssetClass[];
   readonly capabilities: readonly MarketFeedCapability[];
+  readonly supportedSymbols: readonly MarketSymbol[];
   getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot>;
   getCandles?(request: MarketDataRequest): Promise<readonly Candle[]>;
   getQuote?(symbol: string): Promise<MarketQuote>;

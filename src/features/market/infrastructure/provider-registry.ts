@@ -2,6 +2,7 @@ import {
   ProviderRegistryError,
   type MarketDataProvider,
 } from "../domain/market-data-provider";
+import { binanceSpotAdapter } from "./binance-spot-adapter";
 import { mockMarketAdapter } from "./mock-market-adapter";
 
 class MarketDataProviderRegistry {
@@ -38,6 +39,7 @@ class MarketDataProviderRegistry {
 
 export const marketDataProviders = new MarketDataProviderRegistry();
 marketDataProviders.register(mockMarketAdapter);
+marketDataProviders.register(binanceSpotAdapter);
 
 export function registerMarketDataProvider(provider: MarketDataProvider): void {
   marketDataProviders.register(provider);

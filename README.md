@@ -37,10 +37,11 @@ The directory snapshot is sourced from [Awesome Trading Services, Market Data AP
 
 - `features/market/domain/market-data-provider.ts`: internal provider contract and market data request/quote types.
 - `features/market/infrastructure/provider-registry.ts`: server-side adapter registry.
-- `features/market/infrastructure/mock-market-adapter.ts`: the only adapter currently registered.
+- `features/market/infrastructure/mock-market-adapter.ts`: deterministic Atlas Demo data for crypto, equities and FX.
+- `features/market/infrastructure/binance-spot-adapter.ts`: public Binance Spot REST data for BTC, ETH and SOL against USDT.
 - `features/providers/data/trading-services.catalog.json`: public discovery metadata, separate from the active adapter registry.
 
-The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. Real vendors must be integrated through explicit adapters, credential management, symbol mapping, rate-limit handling, retry/reconnection policy, entitlements and provider-specific tests.
+The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. The Binance Spot adapter uses the official public market-data-only REST host and does not require API credentials. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to Binance BTCUSDT/ETHUSDT/SOLUSDT pairs and displays USDT as the quote asset. It polls every 30 seconds, validates ticker and OHLCV payloads, applies request timeouts and surfaces 429/418 back-off information. WebSocket streams, equities, FX, order execution and account access are not part of this adapter.
 
 ## Architecture
 
@@ -68,11 +69,11 @@ pnpm peers check
 pnpm check
 ```
 
-Current tests cover domain validation and candle invariants, provider registry behaviour, API boundaries, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
+Current tests cover domain validation and candle invariants, Binance payload normalization and failure handling, provider registry behaviour, API boundaries, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
 
 ## Market data notice
 
-The registered feed currently returns **deterministic simulated data**. It is intended for UI development and testing only, not trading, investment decisions or backtesting. No exchange or vendor API credentials are configured.
+The default crypto watchlist uses public Binance Spot market data for BTCUSDT, ETHUSDT and SOLUSDT; these prices are quoted in USDT, not USD. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Public endpoint access requires no API key, but vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
 
 ## Repository workflow
 
@@ -80,7 +81,7 @@ Atlas is maintained by one developer and uses one focused pull request per task.
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, Conventional Commits, local checks and the single-PR process.
 - Read [the development workflow](docs/development/workflow.md) for the recommended `git` and `gh` commands.
-- Read [the architecture overview](docs/architecture/overview.md) and [ADR 0001](docs/decisions/0001-market-data-adapters.md) before changing provider boundaries.
+- Read [the architecture overview](docs/architecture/overview.md), [ADR 0001](docs/decisions/0001-market-data-adapters.md) and [ADR 0002](docs/decisions/0002-binance-spot-market-data.md) before changing provider boundaries.
 - Pull requests use the repository template and run the GitHub Actions quality workflow.
 
 Use the GitHub CLI (`gh`) for repository and pull-request operations. Keep API tokens and vendor credentials out of commits, issue bodies, PR descriptions and browser bundles.

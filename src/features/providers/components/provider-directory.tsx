@@ -143,7 +143,7 @@ export function ProviderDirectory() {
           <div><strong>{PROVIDER_CATALOG.length}</strong><span>ecosystem entries</span></div>
           <div><strong>{MARKET_DATA_PROVIDER_COUNT}</strong><span>market-data providers</span></div>
           <div><strong>{CRYPTO_EXCHANGE_COUNT}</strong><span>crypto exchanges</span></div>
-          <div><strong>01</strong><span>demo adapter online</span></div>
+          <div><strong>02</strong><span>registered adapters</span></div>
         </div>
 
         <section className="provider-directory-panel" aria-labelledby="provider-directory-heading">

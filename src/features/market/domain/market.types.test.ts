@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { createMarketSnapshot } from "./mock-market-data";
+import { isBinanceSupportedSymbol } from "./market.types";
 import { isMarketSnapshot, isMarketSymbol, isTimeframe } from "./market.types";
 
 describe("market domain validators", () => {
+  it("marks only supported crypto spot aliases for Binance", () => {
+    expect(isBinanceSupportedSymbol("BTCUSD")).toBe(true);
+    expect(isBinanceSupportedSymbol("ETHUSD")).toBe(true);
+    expect(isBinanceSupportedSymbol("SOLUSD")).toBe(true);
+    expect(isBinanceSupportedSymbol("AAPL")).toBe(false);
+    expect(isBinanceSupportedSymbol("EURUSD")).toBe(false);
+  });
+
   it("accepts only supported market symbols", () => {
     expect(isMarketSymbol("BTCUSD")).toBe(true);
     expect(isMarketSymbol("EURUSD")).toBe(true);

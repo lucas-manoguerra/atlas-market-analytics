@@ -30,14 +30,14 @@ Domain modules must not depend on React, Next.js, SWR, browser APIs or infrastru
 
 ## Market data flow
 
-1. The trading workspace stores the selected symbol and timeframe in Zustand.
-2. The SWR hook requests `/api/market` with the active symbol/timeframe.
+1. The trading workspace stores the selected symbol, timeframe and provider in Zustand.
+2. The SWR hook requests `/api/market` with the active symbol/timeframe/provider.
 3. The route validates query parameters before resolving a provider.
 4. The server-side provider registry returns a registered adapter by identifier.
 5. The adapter returns the application market snapshot contract.
 6. Lightweight Charts renders normalized candles in the browser.
 
-The endpoint accepts a `provider` identifier. Unknown identifiers are rejected instead of being silently treated as connected vendors.
+The default BTC/ETH/SOL markets use the Binance Spot public REST adapter; the Atlas Demo adapter covers all current demo instruments. Binance prices are explicitly marked as USDT-quoted. The client refresh interval is 30 seconds; live WebSocket streaming is a separate future integration.
 
 ## Discovery catalogue vs. live integrations
 
@@ -50,7 +50,7 @@ A directory entry is not a working integration, an endorsement, a security revie
 
 ## Provider adapter contract
 
-`features/market/domain/market-data-provider.ts` defines the application-facing contract. A production adapter must own vendor-specific authentication, symbol mapping, request/response translation, validation, rate limits, retry policy, reconnect behaviour and provider error mapping.
+`features/market/domain/market-data-provider.ts` defines the application-facing contract. A production adapter must own vendor-specific authentication where required, symbol mapping, request/response translation, validation, rate limits, retry/back-off policy, reconnect behaviour and provider error mapping. The Binance public market-data adapter deliberately uses no credentials and only supports BTCUSD, ETHUSD and SOLUSD aliases mapped to USDT spot pairs.
 
 Credentials belong in server-side environment variables or a dedicated secret manager. Never place credentials in client components, public environment variables or the discovery JSON.
 
@@ -62,6 +62,7 @@ The chart component creates one Lightweight Charts instance per mounted componen
 
 - Domain: schema guards, candle invariants, formatting and registry rules.
 - API: valid requests, invalid parameters and unregistered provider identifiers.
+- Provider adapters: payload normalization, OHLCV invariants, rate-limit errors, timeout handling and symbol mappings.
 - UI: symbol search, watchlist interactions, provider filtering and shortlist.
 - Accessibility: automated WCAG 2.1 A/AA checks for accessibility-sensitive surfaces.
 - Delivery: lint, TypeScript, tests, production build and dependency peer checks run in CI.

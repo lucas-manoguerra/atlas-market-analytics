@@ -698,3 +698,46 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 760px) {
   .provider-comparison-header { align-items: flex-start; }
 }
+
+.terminal-provider-picker {
+  display: inline-flex;
+  height: 31px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+  border: 1px solid #343b49;
+  border-radius: 4px;
+  background: #202532;
+  color: #a7b1c2;
+}
+.terminal-provider-picker:focus-within { border-color: #537dd1; }
+.terminal-provider-picker select {
+  max-width: 105px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #d8deea;
+  cursor: pointer;
+  font-size: 9px;
+}
+.terminal-provider-picker option { background: #1e222d; color: #e0e5ef; }
+.subbar-quote-currency {
+  padding: 3px 5px;
+  border: 1px solid rgba(41,98,255,.28);
+  border-radius: 3px;
+  color: #a7c1f5 !important;
+  font-size: 8px !important;
+  letter-spacing: .04em;
+}
+.watchlist-data-source-note {
+  color: #82a9ed;
+  font-size: 8px;
+}
+@media (max-width: 1000px) {
+  .terminal-provider-picker select { max-width: 75px; }
+}
+@media (max-width: 760px) {
+  .terminal-provider-picker { height: 29px; padding: 0 5px; }
+  .terminal-provider-picker select { max-width: 70px; font-size: 8px; }
+  .subbar-quote-currency { display: none; }
+}

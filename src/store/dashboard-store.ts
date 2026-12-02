@@ -1,16 +1,26 @@
 import { create } from "zustand";
 import type { MarketSymbol, Timeframe } from "@/features/market/domain/market.types";
+import { isBinanceSupportedSymbol } from "@/features/market/domain/market.types";
+
+export type MarketDataProviderId = "mock" | "binance-spot";
 
 interface DashboardState {
   selectedSymbol: MarketSymbol;
   timeframe: Timeframe;
+  providerId: MarketDataProviderId;
   setSelectedSymbol: (symbol: MarketSymbol) => void;
   setTimeframe: (timeframe: Timeframe) => void;
+  setProviderId: (providerId: MarketDataProviderId) => void;
 }
 
-export const useDashboardStore = create<DashboardState>((set) => ({
+export const useDashboardStore = create<DashboardState>((set, get) => ({
   selectedSymbol: "BTCUSD",
   timeframe: "1D",
-  setSelectedSymbol: (selectedSymbol) => set({ selectedSymbol }),
+  providerId: "binance-spot",
+  setSelectedSymbol: (selectedSymbol) => set({
+    selectedSymbol,
+    providerId: isBinanceSupportedSymbol(selectedSymbol) ? get().providerId : "mock",
+  }),
   setTimeframe: (timeframe) => set({ timeframe }),
+  setProviderId: (providerId) => set({ providerId }),
 }));
