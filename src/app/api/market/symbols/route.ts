@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-type ProductType = "spot" | "perpetual" | "future" | "option";
+type ProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "forex";
 
 export interface DiscoveredMarketSymbol {
   id: string;
@@ -14,12 +14,13 @@ export interface DiscoveredMarketSymbol {
   productType: ProductType;
   status: "trading";
   feedAvailable: boolean;
+  category: "Crypto" | "Equity" | "Forex";
 }
 
 interface ProviderDirectory {
   providerId: string;
   exchange: string;
-  load: () => Promise<DiscoveredMarketSymbol[]>;
+  load: (term: string) => Promise<DiscoveredMarketSymbol[]>;
 }
 
 const ACTIVE_CANONICAL_ASSETS = new Set(["BTC", "ETH", "SOL"]);
@@ -66,7 +67,7 @@ function createResult(
         ? `${providerSymbol}.P`
         : providerSymbol;
   return {
-    id: `${providerId}:${providerSymbol}`,
+    id: `${providerId}:${exchange}:${providerSymbol}`,
     providerId,
     exchange,
     ticker,
@@ -76,8 +77,11 @@ function createResult(
     quoteAsset,
     productType,
     status: "trading",
-    feedAvailable: ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" &&
-      LIVE_FEED_PROVIDERS.has(providerId),
+    feedAvailable: providerId === "twelve-data"
+      ? Boolean(process.env.TWELVE_DATA_API_KEY) && process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal" &&
+        (productType === "equity" || productType === "etf")
+      : ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId),
+    category: productType === "forex" ? "Forex" : productType === "equity" || productType === "etf" ? "Equity" : "Crypto",
   };
 }
 
@@ -179,6 +183,41 @@ async function loadOkx(instType: "SPOT" | "SWAP"): Promise<DiscoveredMarketSymbo
   });
 }
 
+async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
+  const apiKey = process.env.TWELVE_DATA_API_KEY;
+  if (!apiKey) return [];
+  const params = new URLSearchParams({ symbol: term, outputsize: "120", show_plan: "true" });
+  const response = await fetch(`https://api.twelvedata.com/symbol_search?${params.toString()}`, {
+    method: "GET",
+    headers: { Accept: "application/json", Authorization: `apikey ${apiKey}` },
+    cache: "force-cache",
+    next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`Twelve Data symbol search returned HTTP ${response.status}`);
+  const payload = record(await response.json());
+  if (payload?.status === "error") {
+    throw new Error(typeof payload.message === "string" ? payload.message : "Twelve Data symbol search failed");
+  }
+  return records(payload?.data).flatMap((item) => {
+    const symbol = text(item.symbol);
+    const name = text(item.instrument_name);
+    const exchange = text(item.exchange);
+    const currency = text(item.currency);
+    const instrumentType = text(item.instrument_type);
+    if (!symbol || !name || !exchange || !currency || !instrumentType) return [];
+    const normalizedType = instrumentType.toLowerCase();
+    const productType: ProductType = normalizedType === "etf" || normalizedType.includes("exchange-traded fund")
+      ? "etf"
+      : normalizedType.includes("stock") || normalizedType.includes("share") || normalizedType.includes("depositary receipt") || normalizedType.includes("reit")
+        ? "equity"
+        : "option";
+    if (productType !== "equity" && productType !== "etf") return [];
+    const result = createResult("twelve-data", exchange, symbol, symbol, currency, productType, name);
+    return [{ ...result, exchange, ticker: symbol }];
+  });
+}
+
 async function loadBingx(): Promise<DiscoveredMarketSymbol[]> {
   const payload = record(await fetchJson("https://open-api.bingx.com/openApi/swap/v2/quote/contracts"));
   if (payload?.code !== 0) throw new Error("BingX returned an unsuccessful contract directory response");
@@ -217,21 +256,32 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (term.length < 1 && !exchange) {
     return NextResponse.json({ error: "Enter a symbol or exchange prefix to search" }, { status: 400 });
   }
+  if (term.length > 80 || !/^[A-Z0-9 .:/_-]*$/.test(term)) {
+    return NextResponse.json({ error: "Search term contains unsupported characters or exceeds 80 characters" }, { status: 400 });
+  }
 
   const requestedProvider = url.searchParams.get("provider");
+  const twelveDataRequested = (!requestedProvider || requestedProvider === "twelve-data") &&
+    (!exchange || "TWELVE DATA".includes(exchange) || "TWELVE-DATA".includes(exchange));
+  const twelveDataDisplayEnabled = Boolean(process.env.TWELVE_DATA_API_KEY) &&
+    process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal";
+  const unconfiguredProviders = twelveDataRequested && !twelveDataDisplayEnabled ? ["twelve-data"] : [];
   const directories = PROVIDER_DIRECTORIES.filter((provider) =>
     (!requestedProvider || provider.providerId === requestedProvider) &&
     (!exchange || provider.exchange.includes(exchange) || provider.providerId.toUpperCase().includes(exchange)),
   );
-  if (directories.length === 0) {
-    return NextResponse.json({ results: [], unavailableProviders: [] });
+  const selectedDirectories = term.length > 0 && process.env.TWELVE_DATA_API_KEY &&
+    twelveDataRequested
+    ? [...directories, { providerId: "twelve-data", exchange: "TWELVE DATA", load: () => loadTwelveData(term) }]
+    : directories;
+  if (selectedDirectories.length === 0) {
+    return NextResponse.json({ results: [], unavailableProviders: [], unconfiguredProviders });
   }
-
-  const settled = await Promise.allSettled(directories.map((provider) => provider.load()));
+  const settled = await Promise.allSettled(selectedDirectories.map((provider) => provider.load(term)));
   const results: DiscoveredMarketSymbol[] = [];
   const unavailableProviders: string[] = [];
   settled.forEach((result, index) => {
-    const provider = directories[index];
+    const provider = selectedDirectories[index];
     if (!provider) return;
     if (result.status === "rejected") {
       unavailableProviders.push(provider.providerId);
@@ -249,7 +299,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     left.ticker.localeCompare(right.ticker),
   );
 
-  if (results.length === 0 && unavailableProviders.length === directories.length) {
+  if (results.length === 0 && unavailableProviders.length === selectedDirectories.length && selectedDirectories.length > 0) {
     return NextResponse.json(
       { error: "All selected provider symbol directories are temporarily unavailable", unavailableProviders },
       { status: 503, headers: { "Cache-Control": "no-store" } },
@@ -263,7 +313,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const nextOffset = offset + page.length < sorted.length ? offset + page.length : null;
 
   return NextResponse.json(
-    { results: page, totalMatches: sorted.length, nextOffset, unavailableProviders },
+    { results: page, totalMatches: sorted.length, nextOffset, unavailableProviders, unconfiguredProviders },
     { headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=300" } },
   );
 }

@@ -9,8 +9,10 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, Ellipsis, Plus } from "lucid
 
 export function MarketWatchlist() {
   const selectedSymbol = useDashboardStore((state) => state.selectedSymbol);
+  const selectedInstrument = useDashboardStore((state) => state.selectedInstrument);
   const providerId = useDashboardStore((state) => state.providerId);
   const setSelectedSymbol = useDashboardStore((state) => state.setSelectedSymbol);
+  const setSelectedInstrument = useDashboardStore((state) => state.setSelectedInstrument);
   const { data } = useMarketData();
   const selectedProvider = getMarketDataProviderOption(providerId);
   const isPublicProvider = providerId !== "mock";
@@ -36,9 +38,11 @@ export function MarketWatchlist() {
       </header>
 
       <div className="market-watchlist-rows">
-        {MARKET_CATALOG.map((instrument) => {
+        {[...MARKET_CATALOG.map((item) => item.symbol === selectedInstrument.symbol ? selectedInstrument : item), ...(MARKET_CATALOG.some((item) => item.symbol === selectedInstrument.symbol) ? [] : [selectedInstrument])].map((instrument) => {
           const isSelected = selectedSymbol === instrument.symbol;
-          const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId ? data : undefined;
+          const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
+            (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange)
+            ? data : undefined;
           const liveInstrument = isSelected && selectedSnapshot ? selectedSnapshot : instrument;
           const isProviderLive = isSelected && isPublicProvider && selectedSnapshot !== undefined;
           const positive = liveInstrument.changePercent >= 0;
@@ -49,7 +53,9 @@ export function MarketWatchlist() {
               type="button"
               className={isSelected ? "market-watchlist-row selected" : "market-watchlist-row"}
               key={instrument.symbol}
-              onClick={() => setSelectedSymbol(instrument.symbol)}
+              onClick={() => instrument.exchange || instrument.providerSymbol
+                ? setSelectedInstrument(instrument, providerId)
+                : setSelectedSymbol(instrument.symbol)}
               aria-pressed={isSelected}
               aria-label={`Select ${instrument.ticker}, ${instrument.name}`}
             >
@@ -58,11 +64,17 @@ export function MarketWatchlist() {
               </span>
               <span className="watchlist-symbol-copy">
                 <strong>{liveInstrument.ticker}</strong>
-                <small>{isProviderLive ? selectedProvider.displayName.toUpperCase() : "ATLAS DEMO"}</small>
+                <small>{isProviderLive
+                  ? selectedProvider.displayName.toUpperCase()
+                  : isSelected && isPublicProvider
+                    ? "CONNECTING " + selectedProvider.displayName.toUpperCase()
+                    : "ATLAS DEMO"}</small>
               </span>
-              <span className="watchlist-last">{formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 }).replace(liveInstrument.quoteCurrency, "").trim()}</span>
+              <span className="watchlist-last">{isSelected && isPublicProvider && !selectedSnapshot
+                ? "—"
+                : formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 }).replace(liveInstrument.quoteCurrency, "").trim()}</span>
               <span className={positive ? "watchlist-percent positive" : "watchlist-percent negative"}>
-                <ChangeIcon size={11} /> {formatPercent(liveInstrument.changePercent)}
+                {isSelected && isPublicProvider && !selectedSnapshot ? "—" : <><ChangeIcon size={11} /> {formatPercent(liveInstrument.changePercent)}</>}
               </span>
             </button>
           );
@@ -78,8 +90,10 @@ export function MarketWatchlist() {
           <span>SYMBOL DETAILS</span>
           <button type="button" aria-label="More symbol details"><Ellipsis size={15} /></button>
         </div>
-        {MARKET_CATALOG.filter((instrument) => instrument.symbol === selectedSymbol).map((instrument) => {
-          const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId ? data : undefined;
+        {[selectedInstrument].filter((instrument) => instrument.symbol === selectedSymbol).map((instrument) => {
+          const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
+            (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange)
+            ? data : undefined;
           const liveInstrument = selectedSnapshot ?? instrument;
 
           return (
@@ -89,20 +103,20 @@ export function MarketWatchlist() {
                 <div><strong>{liveInstrument.name}</strong><small>{liveInstrument.ticker} · {instrument.category}</small></div>
               </div>
               <strong className="instrument-details-price">
-                {formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 })}
+                {isPublicProvider && !selectedSnapshot ? "—" : formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 })}
               </strong>
               <span className={liveInstrument.changePercent >= 0 ? "instrument-details-change positive" : "instrument-details-change negative"}>
-                {formatPercent(liveInstrument.changePercent)} today
+                {isPublicProvider && !selectedSnapshot ? "—" : formatPercent(liveInstrument.changePercent) + " today"}
               </span>
               <div className="instrument-detail-grid">
-                <div><span>24h Volume</span><strong>{formatCurrency(liveInstrument.volume24h, { currency: liveInstrument.volumeCurrency, maximumFractionDigits: 0 })}</strong></div>
+                <div><span>24h Volume</span><strong>{liveInstrument.volume24h > 0 ? formatCurrency(liveInstrument.volume24h, { currency: liveInstrument.volumeCurrency, maximumFractionDigits: 0 }) : "—"}</strong></div>
                 <div><span>Market cap</span><strong>{liveInstrument.marketCap > 0 ? formatCurrency(liveInstrument.marketCap, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: 0 }) : "—"}</strong></div>
               </div>
               {isPublicProvider ? (
                 <span className="watchlist-data-source-note">
                   {selectedSnapshot
                     ? `Public ${liveInstrument.productType} data · Quote ${liveInstrument.quoteCurrency} · Volume ${liveInstrument.volumeCurrency}`
-                    : `Atlas Demo fallback · Connecting to ${selectedProvider.displayName}`}
+                    : `Awaiting ${selectedProvider.displayName} · No live snapshot for this instrument`}
                 </span>
               ) : <span className="watchlist-data-source-note">Atlas Demo data</span>}
             </div>

@@ -1,6 +1,6 @@
 export const MARKET_SYMBOLS = ["BTCUSD", "ETHUSD", "SOLUSD", "AAPL", "NVDA", "EURUSD"] as const;
 
-export type MarketSymbol = (typeof MARKET_SYMBOLS)[number];
+export type MarketSymbol = (typeof MARKET_SYMBOLS)[number] | (string & {});
 export const TIMEFRAMES = ["1m", "5m", "15m", "1H", "4H", "1D", "1W"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
 
@@ -33,6 +33,8 @@ export interface MarketInstrument {
   changePercent: number;
   volume24h: number;
   marketCap: number;
+  exchange?: string;
+  providerSymbol?: string;
 }
 
 export interface MarketSnapshot extends MarketInstrument {
@@ -50,7 +52,7 @@ export const MARKET_CATALOG: readonly MarketInstrument[] = [
 ];
 
 export function isMarketSymbol(value: string | null): value is MarketSymbol {
-  return value !== null && MARKET_SYMBOLS.some((symbol) => symbol === value);
+  return value !== null && /^[A-Z0-9][A-Z0-9._:/-]{0,39}$/.test(value);
 }
 
 export function isTimeframe(value: string | null): value is Timeframe {
@@ -75,6 +77,8 @@ export function isMarketSnapshot(value: unknown): value is MarketSnapshot {
     typeof candidate.category === "string" &&
     isMarketProductType(candidate.productType) &&
     typeof candidate.providerId === "string" &&
+    (candidate.exchange === undefined || typeof candidate.exchange === "string") &&
+    (candidate.providerSymbol === undefined || typeof candidate.providerSymbol === "string") &&
     typeof candidate.quoteCurrency === "string" &&
     typeof candidate.volumeCurrency === "string" &&
     numericFields.every((field) => typeof candidate[field] === "number" && Number.isFinite(candidate[field])) &&

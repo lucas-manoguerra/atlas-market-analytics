@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -21,7 +21,7 @@ import {
   Star,
 } from "lucide-react";
 import { useDashboardStore } from "@/store/dashboard-store";
-import { MARKET_CATALOG, TIMEFRAMES, isBinanceSupportedSymbol, type MarketProductType } from "@/features/market/domain/market.types";
+import { MARKET_SYMBOLS, TIMEFRAMES, isBinanceSupportedSymbol, type MarketProductType } from "@/features/market/domain/market.types";
 import { MARKET_DATA_PROVIDER_OPTIONS, getMarketDataProviderOption, isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
 import { useMarketData } from "@/features/market/hooks/use-market-data";
 import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
@@ -72,14 +72,11 @@ const TOOL_LABELS: Record<DrawingTool, string> = {
 
 export function TradingWorkspace() {
   const selectedSymbol = useDashboardStore((state) => state.selectedSymbol);
+  const instrument = useDashboardStore((state) => state.selectedInstrument);
   const timeframe = useDashboardStore((state) => state.timeframe);
   const providerId = useDashboardStore((state) => state.providerId);
   const setTimeframe = useDashboardStore((state) => state.setTimeframe);
   const setProviderId = useDashboardStore((state) => state.setProviderId);
-  const instrument = useMemo(
-    () => MARKET_CATALOG.find((item) => item.symbol === selectedSymbol) ?? MARKET_CATALOG[0],
-    [selectedSymbol],
-  );
   const { data, error, isLoading } = useMarketData();
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -112,13 +109,17 @@ export function TradingWorkspace() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  const marketSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId ? data : undefined;
+  const marketSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
+    (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange)
+    ? data : undefined;
   const positive = (marketSnapshot?.changePercent ?? instrument.changePercent) >= 0;
   const activePrice = marketSnapshot?.price ?? instrument.price;
   const displayTicker = marketSnapshot?.ticker ?? instrument.ticker;
   const displayName = marketSnapshot?.name ?? instrument.name;
   const quoteCurrency = marketSnapshot?.quoteCurrency ?? instrument.quoteCurrency;
   const isCryptoAvailable = isBinanceSupportedSymbol(selectedSymbol);
+  const isTwelveDataAvailable = instrument.productType === "equity" || instrument.productType === "etf";
+  const isMockAvailable = MARKET_SYMBOLS.some((symbol) => symbol === selectedSymbol);
   const selectedProvider = getMarketDataProviderOption(providerId);
   const isPublicProvider = providerId !== "mock";
 
@@ -198,7 +199,7 @@ export function TradingWorkspace() {
               }}
             >
               {MARKET_DATA_PROVIDER_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id} disabled={option.id !== "mock" && !isCryptoAvailable}>
+                <option key={option.id} value={option.id} disabled={option.id === "mock" ? !isMockAvailable : !(option.id === "twelve-data" ? isTwelveDataAvailable : isCryptoAvailable)}>
                   {option.displayName}
                 </option>
               ))}
@@ -244,8 +245,8 @@ export function TradingWorkspace() {
               <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
             </div>
             <div className="terminal-price-summary">
-              <strong>{formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: selectedSymbol === "EURUSD" ? 4 : 2 })}</strong>
-              <span className={positive ? "positive" : "negative"}>{formatPercent(marketSnapshot?.changePercent ?? instrument.changePercent)}</span>
+              <strong>{marketSnapshot || !isPublicProvider ? formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: selectedSymbol === "EURUSD" ? 4 : 2 }) : "—"}</strong>
+              <span className={positive ? "positive" : "negative"}>{marketSnapshot || !isPublicProvider ? formatPercent(marketSnapshot?.changePercent ?? instrument.changePercent) : "—"}</span>
             </div>
             <div className="terminal-ohlc">
               <span>O <b>{marketSnapshot?.candles.at(-1)?.open.toLocaleString("en-US") ?? "—"}</b></span>

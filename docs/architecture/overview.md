@@ -38,7 +38,7 @@ Domain modules must not depend on React, Next.js, SWR, browser APIs or infrastru
 5. The adapter returns the application market snapshot contract.
 6. Lightweight Charts renders normalized candles in the browser.
 
-The current live adapters cover BTC, ETH and SOL USDT markets on Binance Spot, Binance USDⓈ-M perpetuals, Bybit Linear perpetuals and OKX swaps. Only the selected instrument is polled live; non-selected watchlist rows continue to use Atlas Demo until multi-symbol subscriptions are implemented. Live WebSocket streaming is a separate integration.
+The current live adapters cover BTC, ETH and SOL USDT markets on Binance Spot, Binance USDⓈ-M perpetuals, Bybit Linear perpetuals and OKX swaps. Twelve Data adds exchange-qualified equities and ETFs when its server API key and required data entitlement are configured. Only the selected instrument is polled live; non-selected watchlist rows continue to use Atlas Demo until multi-symbol subscriptions are implemented. Live WebSocket streaming is a separate integration.
 
 ## Dynamic symbol discovery
 
@@ -46,9 +46,9 @@ The current live adapters cover BTC, ETH and SOL USDT markets on Binance Spot, B
 2. The route parses an optional `EXCHANGE:SYMBOL` prefix.
 3. Public provider directories are loaded server-side and cached for one hour.
 4. The route normalizes provider-native instrument identifiers and product types, filters by query, and returns up to 100 results with an offset for pagination.
-5. The UI distinguishes live-adapter coverage from catalogue-only discovery. Only exact supported USDT BTC/ETH/SOL instruments are selectable as live chart feeds in this iteration.
+5. The UI distinguishes live-adapter coverage from catalogue-only discovery. Exact supported USDT BTC/ETH/SOL instruments and configured Twelve Data equity/ETF results are selectable as live chart feeds.
 
-Directory sources currently include Binance Spot and USDⓈ-M, Bybit Spot and Linear, OKX Spot and Swap, and BingX Swap. Provider directory failure is isolated: successful sources can still return results while unavailable providers are identified separately. Search results do not imply execution support, private account access or data redistribution rights.
+Directory sources currently include Binance Spot and USDⓈ-M, Bybit Spot and Linear, OKX Spot and Swap, BingX Swap, and credentialed Twelve Data symbol search for equities and ETFs. Provider directory failure is isolated: successful sources can still return results while unavailable providers are identified separately. Search results do not imply execution support, private account access or data redistribution rights.
 
 ## Discovery catalogue vs. live integrations
 
@@ -62,9 +62,9 @@ A directory entry or discovered symbol is not a working integration, an endorsem
 
 ## Provider adapter contract
 
-`features/market/domain/market-data-provider.ts` defines the application-facing contract. A production adapter must own vendor-specific authentication where required, symbol mapping, request/response translation, validation, rate limits, retry/back-off policy, reconnect behaviour and provider error mapping. The active adapters currently support BTCUSD, ETHUSD and SOLUSD aliases mapped to exchange-native USDT markets.
+`features/market/domain/market-data-provider.ts` defines the application-facing contract. A production adapter must own vendor-specific authentication where required, symbol mapping, request/response translation, validation, rate limits, retry/back-off policy, reconnect behaviour and provider error mapping. Crypto adapters currently support BTCUSD, ETHUSD and SOLUSD aliases mapped to exchange-native USDT markets. The Twelve Data adapter accepts validated provider-native equity/ETF symbols with an explicit exchange field.
 
-Credentials belong in server-side environment variables or a dedicated secret manager. Never place credentials in client components, public environment variables or the discovery JSON.
+Credentials belong in server-side environment variables or a dedicated secret manager. Never place credentials in client components, public environment variables or the discovery JSON. Twelve Data uses `TWELVE_DATA_API_KEY` via the Authorization header; its individual Basic tier is non-display only, individual Grow/Pro/Ultra tiers are for personal/internal display, and customer-facing display/redistribution requires separate business licensing and exchange rights.
 
 ## Chart lifecycle
 

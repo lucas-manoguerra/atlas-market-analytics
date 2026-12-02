@@ -3,17 +3,18 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SymbolSearchDialog } from "./symbol-search-dialog";
 import { useDashboardStore } from "@/store/dashboard-store";
+import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 
 const directoryResults = [
-  { id: "binance-spot:BTCUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "BTCUSDT", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true },
-  { id: "binance-usdm-futures:BTCUSDT", providerId: "binance-usdm-futures", exchange: "BINANCE", ticker: "BTCUSDT.P", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true },
-  { id: "bingx-swap:BTC-USDT", providerId: "bingx-swap", exchange: "BINGX", ticker: "BTCUSDT.P", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: false },
-  { id: "binance-spot:ETHUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "ETHUSDT", providerSymbol: "ETHUSDT", name: "ETH / USDT", baseAsset: "ETH", quoteAsset: "USDT", productType: "spot", feedAvailable: true },
+  { id: "binance-spot:BTCUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "BTCUSDT", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
+  { id: "binance-usdm-futures:BTCUSDT", providerId: "binance-usdm-futures", exchange: "BINANCE", ticker: "BTCUSDT.P", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true, category: "Crypto" },
+  { id: "bingx-swap:BTC-USDT", providerId: "bingx-swap", exchange: "BINGX", ticker: "BTCUSDT.P", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: false, category: "Crypto" },
+  { id: "binance-spot:ETHUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "ETHUSDT", providerSymbol: "ETHUSDT", name: "ETH / USDT", baseAsset: "ETH", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
 ];
 
 describe("SymbolSearchDialog", () => {
   beforeEach(() => {
-    useDashboardStore.setState({ selectedSymbol: "BTCUSD", timeframe: "1D", providerId: "binance-spot" });
+    useDashboardStore.setState({ selectedSymbol: "BTCUSD", selectedInstrument: MARKET_CATALOG[0], timeframe: "1D", providerId: "binance-spot" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
       results: directoryResults,
       unavailableProviders: [],
@@ -50,6 +51,27 @@ describe("SymbolSearchDialog", () => {
 
     expect(useDashboardStore.getState().selectedSymbol).toBe("BTCUSD");
     expect(useDashboardStore.getState().providerId).toBe("binance-usdm-futures");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("selects a live ETF using its provider-native symbol and exchange", async () => {
+    const etf = {
+      id: "twelve-data:QQQ:NASDAQ", providerId: "twelve-data", exchange: "NASDAQ",
+      ticker: "QQQ", providerSymbol: "QQQ", name: "Invesco QQQ Trust", baseAsset: "QQQ",
+      quoteAsset: "USD", productType: "etf", feedAvailable: true, category: "Equity",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: [etf], unavailableProviders: [], unconfiguredProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+    await waitFor(() => expect(screen.getByRole("option", { name: /QQQ.*NASDAQ.*LIVE/ })).toBeInTheDocument());
+    await user.click(screen.getByRole("option", { name: /QQQ.*NASDAQ.*LIVE/ }));
+    expect(useDashboardStore.getState().selectedSymbol).toBe("QQQ");
+    expect(useDashboardStore.getState().selectedInstrument.exchange).toBe("NASDAQ");
+    expect(useDashboardStore.getState().selectedInstrument.productType).toBe("etf");
+    expect(useDashboardStore.getState().providerId).toBe("twelve-data");
     expect(onClose).toHaveBeenCalledOnce();
   });
 

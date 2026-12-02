@@ -19,7 +19,7 @@ describe("GET /api/market", () => {
   });
 
   it("rejects unsupported or missing symbols", async () => {
-    const unsupported = await GET(new Request("http://localhost/api/market?symbol=UNKNOWN"));
+    const unsupported = await GET(new Request("http://localhost/api/market?symbol=%25INVALID"));
     const missing = await GET(new Request("http://localhost/api/market?timeframe=1D"));
 
     expect(unsupported.status).toBe(400);
@@ -37,6 +37,21 @@ describe("GET /api/market", () => {
     await expect(response.json()).resolves.toEqual({
       error: "Unsupported timeframe",
     });
+  });
+
+  it("accepts provider-native equity symbols when the selected adapter supports them", async () => {
+    const request = new Request("http://localhost/api/market?symbol=QQQ&timeframe=1D&provider=twelve-data&exchange=NASDAQ&productType=etf");
+    const response = await GET(request);
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      error: expect.stringContaining("TWELVE_DATA_API_KEY"),
+    });
+  });
+
+  it("rejects invalid product types before resolving provider support", async () => {
+    const response = await GET(new Request("http://localhost/api/market?symbol=QQQ&provider=twelve-data&productType=invalid"));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Unsupported product type" });
   });
 
   it("rejects providers that do not have an active server adapter", async () => {

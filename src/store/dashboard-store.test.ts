@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDashboardStore } from "./dashboard-store";
+import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 
 describe("dashboard store", () => {
   beforeEach(() => {
     useDashboardStore.setState({
       selectedSymbol: "BTCUSD",
+      selectedInstrument: MARKET_CATALOG[0],
       timeframe: "1D",
       providerId: "binance-spot",
     });
@@ -26,6 +28,28 @@ describe("dashboard store", () => {
 
     expect(useDashboardStore.getState().selectedSymbol).toBe("AAPL");
     expect(useDashboardStore.getState().providerId).toBe("mock");
+  });
+
+  it("returns to a compatible crypto provider when selecting a crypto alias from equities", () => {
+    useDashboardStore.getState().setSelectedInstrument({
+      symbol: "QQQ", ticker: "QQQ", name: "Invesco QQQ Trust", category: "Equity", productType: "etf",
+      quoteCurrency: "USD", volumeCurrency: "USD", price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+      exchange: "NASDAQ", providerSymbol: "QQQ",
+    }, "twelve-data");
+    useDashboardStore.getState().setSelectedSymbol("BTCUSD");
+    expect(useDashboardStore.getState().providerId).toBe("binance-spot");
+    expect(useDashboardStore.getState().selectedInstrument.symbol).toBe("BTCUSD");
+  });
+
+  it("stores a provider-native instrument without mapping it to a crypto alias", () => {
+    useDashboardStore.getState().setSelectedInstrument({
+      symbol: "QQQ", ticker: "QQQ", name: "Invesco QQQ Trust", category: "Equity", productType: "etf",
+      quoteCurrency: "USD", volumeCurrency: "USD", price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+      exchange: "NASDAQ", providerSymbol: "QQQ",
+    }, "twelve-data");
+    expect(useDashboardStore.getState().selectedSymbol).toBe("QQQ");
+    expect(useDashboardStore.getState().selectedInstrument.productType).toBe("etf");
+    expect(useDashboardStore.getState().providerId).toBe("twelve-data");
   });
 
   it("allows switching providers explicitly", () => {

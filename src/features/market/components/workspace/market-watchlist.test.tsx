@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MarketWatchlist } from "./market-watchlist";
 import { useDashboardStore } from "@/store/dashboard-store";
+import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 
 vi.mock("@/features/market/hooks/use-market-data", () => ({
   useMarketData: () => ({
@@ -27,6 +28,7 @@ describe("MarketWatchlist live data labels", () => {
   beforeEach(() => {
     useDashboardStore.setState({
       selectedSymbol: "BTCUSD",
+      selectedInstrument: MARKET_CATALOG[0],
       timeframe: "1D",
       providerId: "binance-spot",
     });
@@ -43,13 +45,14 @@ describe("MarketWatchlist live data labels", () => {
   });
 
   it("does not reuse a previous symbol snapshot for the selected instrument", () => {
-    useDashboardStore.setState({ selectedSymbol: "ETHUSD" });
+    useDashboardStore.setState({ selectedSymbol: "ETHUSD", selectedInstrument: MARKET_CATALOG[1] });
 
     render(<MarketWatchlist />);
 
     expect(screen.getByText("ETHUSD")).toBeInTheDocument();
     expect(screen.queryByText("Public spot data · Quote USDT · Volume USDT")).not.toBeInTheDocument();
-    expect(screen.getByText("Atlas Demo fallback · Connecting to Binance Spot")).toBeInTheDocument();
-    expect(screen.getAllByText("ATLAS DEMO")).toHaveLength(6);
+    expect(screen.getByText("Awaiting Binance Spot · No live snapshot for this instrument")).toBeInTheDocument();
+    expect(screen.getByText("CONNECTING BINANCE SPOT")).toBeInTheDocument();
+    expect(screen.getAllByText("ATLAS DEMO")).toHaveLength(5);
   });
 });

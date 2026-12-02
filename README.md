@@ -4,6 +4,8 @@ A modular trading workstation built with Next.js App Router, TypeScript, Tailwin
 
 ## Getting started
 
+For Twelve Data equities/ETFs, copy `.env.example` to `.env.local` and set `TWELVE_DATA_API_KEY`. Set `TWELVE_DATA_DISPLAY_ENTITLEMENT=internal` only after confirming that your Twelve Data plan permits internal chart display. Basic is non-display only. Keep the key server-side; never prefix it with `NEXT_PUBLIC_`. The provider remains catalogue-only until both settings are valid.
+
 Requirements: Node.js 22.12.0+ and pnpm 12.16.1 (the exact version is pinned in `package.json`).
 
 ```bash
@@ -24,7 +26,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 The terminal uses a TradingView Supercharts-inspired composition: top symbol/timeframe/indicator toolbar, left drawing-tool rail, central chart, right watchlist/detail dock and bottom analysis tabs. Atlas retains its own identity and does not use TradingView's proprietary branding or charting assets.
 
-Implemented chart interactions include Search Symbol (`/` or `Ctrl/Cmd+K`), uppercase input, `EXCHANGE:SYMBOL` filtering, public exchange directory results, feed-availability labels, timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering.
+Implemented chart interactions include Search Symbol (`/` or `Ctrl/Cmd+K`), uppercase input, `EXCHANGE:SYMBOL` filtering, public exchange directory results, feed-availability labels, timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering. The search directory supports provider-native equity and ETF symbols with exchange metadata; Twelve Data results use the `TWELVE-DATA:SYMBOL` prefix.
 
 The current drawing toolbar and bottom analysis panels are UI scaffolds: selecting a drawing tool updates the active state, but the drawing primitives, Pine editor, strategy testing, broker execution and persistent workspace layouts are not implemented yet.
 
@@ -43,10 +45,11 @@ The directory snapshot is sourced from [Awesome Trading Services, Market Data AP
 - `features/market/infrastructure/binance-usdm-futures-adapter.ts`: public Binance USDⓈ-M perpetual market data.
 - `features/market/infrastructure/bybit-linear-adapter.ts`: public Bybit Linear perpetual market data.
 - `features/market/infrastructure/okx-swap-adapter.ts`: public OKX Swap market data.
-- `app/api/market/symbols/route.ts`: cached symbol directories for Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap.
+- `features/market/infrastructure/twelve-data-adapter.ts`: credentialed Twelve Data REST adapter for exchange-qualified equities and ETFs.
+- `app/api/market/symbols/route.ts`: cached symbol directories for Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap, BingX Swap and credentialed Twelve Data symbol search.
 - `features/providers/data/trading-services.catalog.json`: public discovery metadata, separate from the active adapter registry.
 
-The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. The active adapters use public REST endpoints and do not require API credentials. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to exchange-native USDT pairs and displays USDT as the quote asset. Search Symbol discovers instruments from public exchange directories, cached server-side for one hour. A discovered instrument is marked LIVE only when the selected provider has an active chart adapter for that exact supported pair; other directory results are visible but disabled until a compatible adapter is implemented. Search currently discovers Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap. WebSocket streams, broad non-crypto coverage, order execution and private account access remain separate work.
+The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. Binance, Bybit and OKX adapters use public REST endpoints and do not require API credentials. Twelve Data uses a server-only API key. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to exchange-native USDT pairs and displays USDT as the quote asset. Search Symbol discovers instruments from public exchange directories, cached server-side for one hour. A discovered instrument is marked LIVE only when the selected provider has an active chart adapter for that exact supported pair; other directory results are visible but disabled until a compatible adapter is implemented. Search currently discovers Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap. When `TWELVE_DATA_API_KEY` is configured server-side, it also discovers equities and ETFs through Twelve Data. Provider-native ticker and exchange identity are retained in the selected instrument. WebSocket streams, CFDs, order execution and private account access remain separate work.
 
 ## Architecture
 
@@ -74,11 +77,11 @@ pnpm peers check
 pnpm check
 ```
 
-Current tests cover domain validation and candle invariants, public provider payload normalization and failure handling, provider registry behaviour, API boundaries, public symbol directory aggregation and pagination, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
+Current tests cover domain validation and candle invariants, public provider payload normalization and failure handling, provider registry behaviour, API boundaries, Twelve Data equity/ETF payload normalization and authentication, public symbol directory aggregation and pagination, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
 
 ## Market data notice
 
-When the selected instrument is BTC, ETH or SOL, Atlas requests its matching exchange-native USDT pair through the selected connected provider. Only the selected instrument is polled live; other watchlist rows remain explicitly labelled Atlas Demo until a separate multi-symbol subscription task is implemented. Public symbol discovery does not imply a live chart feed: only providers with a compatible adapter are marked LIVE and selectable. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
+When the selected instrument is BTC, ETH or SOL, Atlas requests its matching exchange-native USDT pair through the selected connected provider. Only the selected instrument is polled live; other watchlist rows remain explicitly labelled Atlas Demo until a separate multi-symbol subscription task is implemented. Public symbol discovery does not imply a live chart feed: only providers with a compatible adapter are marked LIVE and selectable. The Twelve Data adapter polls its quote and time-series endpoints once per minute for the selected equity/ETF instrument. It does not provide a multi-symbol stream. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
 
 ## Repository workflow
 
