@@ -40,12 +40,28 @@ export const MARKET_SYMBOL_SEARCH_PROVIDERS: readonly MarketSymbolSearchProvider
     tickerForSymbol: (symbol) => `${symbol.replace("USD", "")}USDT.P`,
   },
   {
+    id: "bybit-spot",
+    displayName: "Bybit",
+    exchangeCode: "BYBIT",
+    productType: "spot",
+    supportedSymbols: ["BTCUSD", "ETHUSD", "SOLUSD"],
+    tickerForSymbol: (symbol) => `${symbol.replace("USD", "")}USDT`,
+  },
+  {
     id: "bybit-linear",
     displayName: "Bybit",
     exchangeCode: "BYBIT",
     productType: "perpetual",
     supportedSymbols: ["BTCUSD", "ETHUSD", "SOLUSD"],
     tickerForSymbol: (symbol) => `${symbol.replace("USD", "")}USDT.P`,
+  },
+  {
+    id: "okx-spot",
+    displayName: "OKX",
+    exchangeCode: "OKX",
+    productType: "spot",
+    supportedSymbols: ["BTCUSD", "ETHUSD", "SOLUSD"],
+    tickerForSymbol: (symbol) => `${symbol.replace("USD", "")}-USDT`,
   },
   {
     id: "okx-swap",
@@ -67,8 +83,10 @@ export const MARKET_SYMBOL_SEARCH_PROVIDERS: readonly MarketSymbolSearchProvider
 
 export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "binance-spot", displayName: "Binance Spot", marketType: "spot" },
+  { id: "bybit-spot", displayName: "Bybit Spot", marketType: "spot" },
   { id: "binance-usdm-futures", displayName: "Binance USDⓈ-M Perpetual", marketType: "perpetual" },
   { id: "bybit-linear", displayName: "Bybit Linear Perpetual", marketType: "perpetual" },
+  { id: "okx-spot", displayName: "OKX Spot", marketType: "spot" },
   { id: "okx-swap", displayName: "OKX Perpetual Swap", marketType: "perpetual" },
   { id: "bingx-swap", displayName: "BingX USDT-M Perpetual", marketType: "perpetual" },
   { id: "twelve-data", displayName: "Twelve Data · Equities, ETFs & Commodities", marketType: "multi-asset" },

@@ -62,7 +62,9 @@ describe("market symbol directory", () => {
       feedAvailable: true,
     });
     expect(payload.results.find((item) => item.providerId === "okx-swap")?.ticker).toBe("BTC-USDT-SWAP");
-    expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(5);
+    expect(payload.results.find((item) => item.providerId === "bybit-spot")).toMatchObject({ feedAvailable: true, feedLabel: "LIVE" });
+    expect(payload.results.find((item) => item.providerId === "okx-spot")).toMatchObject({ feedAvailable: true, feedLabel: "LIVE" });
+    expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(7);
   });
 
   it("discovers Twelve Data equities and ETFs with provider-native exchange metadata", async () => {

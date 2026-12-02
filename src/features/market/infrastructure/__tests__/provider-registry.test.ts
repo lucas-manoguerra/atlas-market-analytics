@@ -24,7 +24,9 @@ describe("market data provider registry", () => {
       "binance-spot",
       "binance-usdm-futures",
       "bybit-linear",
+      "bybit-spot",
       "okx-swap",
+      "okx-spot",
       "bingx-swap",
       "twelve-data",
       "alpha-vantage",
@@ -33,7 +35,9 @@ describe("market data provider registry", () => {
     ]);
     expect(marketDataProviders.get("binance-usdm-futures").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("bybit-linear").productTypes).toContain("perpetual");
+    expect(marketDataProviders.get("bybit-spot").productTypes).toContain("spot");
     expect(marketDataProviders.get("okx-swap").productTypes).toContain("perpetual");
+    expect(marketDataProviders.get("okx-spot").productTypes).toContain("spot");
     expect(marketDataProviders.get("bingx-swap").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("twelve-data").productTypes).toEqual(["equity", "etf", "commodity"]);
     expect(marketDataProviders.get("alpha-vantage").productTypes).toEqual(["equity", "etf", "forex"]);

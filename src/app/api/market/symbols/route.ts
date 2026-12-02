@@ -28,7 +28,7 @@ interface ProviderDirectory {
 }
 
 const ACTIVE_CANONICAL_ASSETS = new Set(["BTC", "ETH", "SOL"]);
-const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"]);
+const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-swap"]);
 const BINANCE_QUOTES = [
   "USDT", "USDC", "FDUSD", "TUSD", "USDP", "BUSD", "USD", "EUR", "TRY", "BRL",
   "BTC", "ETH", "BNB", "FDUSD", "DAI", "AUD", "GBP", "JPY", "RUB", "BIDR",
