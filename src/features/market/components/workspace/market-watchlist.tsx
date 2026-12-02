@@ -5,6 +5,7 @@ import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 import { getMarketDataProviderOption } from "@/features/market/domain/market-data-provider";
 import { useMarketData } from "@/features/market/hooks/use-market-data";
 import { useMarketStream } from "@/features/market/hooks/use-market-stream";
+import { MarketReferenceLinks } from "./market-reference-links";
 import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Ellipsis, Plus } from "lucide-react";
 
@@ -131,6 +132,7 @@ export function MarketWatchlist() {
                     : `Awaiting ${selectedProvider.displayName} · No live snapshot for this instrument`}
                 </span>
               ) : <span className="watchlist-data-source-note">Atlas Demo data</span>}
+              <MarketReferenceLinks instrument={instrument} />
             </div>
           );
         })}

@@ -91,4 +91,27 @@ describe("MarketWatchlist live data labels", () => {
     expect(screen.queryByText("Awaiting Capital.com · No live snapshot for this instrument")).not.toBeInTheDocument();
   });
 
+
+  it("shows Google Finance and Yahoo Finance as external references for equities", () => {
+    useDashboardStore.setState({
+      selectedSymbol: "AAPL",
+      selectedInstrument: {
+        symbol: "AAPL", ticker: "AAPL", name: "Apple Inc.", category: "Equity", productType: "equity",
+        quoteCurrency: "USD", volumeCurrency: "USD", price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+        exchange: "NASDAQ", providerSymbol: "AAPL",
+      },
+      providerId: "twelve-data",
+    });
+
+    render(<MarketWatchlist />);
+
+    expect(screen.getByRole("link", { name: /Google Finance/ })).toHaveAttribute(
+      "href", "https://www.google.com/finance/quote/AAPL:NASDAQ",
+    );
+    expect(screen.getByRole("link", { name: /Yahoo Finance/ })).toHaveAttribute(
+      "href", "https://finance.yahoo.com/lookup/?s=AAPL",
+    );
+    expect(screen.getByText("REFERENCE PAGES · NOT DATA FEEDS")).toBeInTheDocument();
+  });
+
 });

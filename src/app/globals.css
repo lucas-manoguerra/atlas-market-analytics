@@ -733,6 +733,11 @@ a { color: inherit; text-decoration: none; }
   color: #82a9ed;
   font-size: 8px;
 }
+.market-reference-links { display: grid; gap: 6px; margin-top: 2px; }
+.market-reference-links > span { color: #777f8e; font-size: 7px; letter-spacing: .08em; }
+.market-reference-links > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.market-reference-links a { display: inline-flex; align-items: center; gap: 4px; color: #9ab9ef; font-size: 9px; text-decoration: none; }
+.market-reference-links a:hover { color: #c0d4f5; text-decoration: underline; }
 @media (max-width: 1000px) {
   .terminal-provider-picker select { max-width: 75px; }
 }
