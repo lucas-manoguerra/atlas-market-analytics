@@ -118,7 +118,7 @@ export function TradingWorkspace() {
   }, []);
 
   const marketSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
-    (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
+    (!(instrument.productType === "equity" || instrument.productType === "etf" || instrument.productType === "commodity") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
     (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
     ? data : undefined;
   const liveCandle = useMemo(() => marketSnapshot && quote
@@ -130,7 +130,7 @@ export function TradingWorkspace() {
   const displayName = marketSnapshot?.name ?? instrument.name;
   const quoteCurrency = marketSnapshot?.quoteCurrency ?? instrument.quoteCurrency;
   const isCryptoAvailable = isBinanceSupportedSymbol(selectedSymbol);
-  const isTwelveDataAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "twelve-data";
+  const isTwelveDataAvailable = (instrument.productType === "equity" || instrument.productType === "etf" || instrument.productType === "commodity") && providerId === "twelve-data";
   const isAlphaVantageAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "alpha-vantage";
   const isCapitalComAvailable = instrument.productType === "cfd" && providerId === "capital-com";
   const isOandaAvailable = instrument.productType === "cfd" && providerId === "oanda-v20";

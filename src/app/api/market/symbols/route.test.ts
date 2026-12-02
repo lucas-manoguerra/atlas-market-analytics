@@ -110,7 +110,7 @@ describe("market symbol directory", () => {
       status: "ok",
       data: [
         { symbol: "GOLDIDX", instrument_name: "Gold Index", exchange: "INDEX", currency: "USD", country: "United States", instrument_type: "Index" },
-        { symbol: "GOLD", instrument_name: "Gold Spot", exchange: "COMMODITY", currency: "USD", country: "Global", instrument_type: "Precious Metal" },
+        { symbol: "XAU/USD", instrument_name: "Gold Spot / U.S. Dollar", exchange: "COMMODITY", currency: "USD", country: "Global", instrument_type: "Precious Metal" },
         { symbol: "GOLDMF", instrument_name: "Gold Mutual Fund", exchange: "OTC", currency: "USD", country: "United States", instrument_type: "Mutual Fund" },
         { symbol: "GOLDBOND", instrument_name: "Gold Bond", exchange: "OTC", currency: "USD", country: "United States", instrument_type: "Bond" },
         { symbol: "GOLDW", instrument_name: "Gold Warrant", exchange: "OTC", currency: "USD", country: "United States", instrument_type: "Warrant" },
@@ -120,18 +120,36 @@ describe("market symbol directory", () => {
 
     const response = await GET(new Request("http://localhost/api/market/symbols?q=TWELVE-DATA%3AGOLD"));
     const payload = await response.json() as {
-      results: Array<{ ticker: string; productType: string; category: string; marketRegion?: string; feedAvailable: boolean; feedLabel: string }>;
+      results: Array<{ ticker: string; productType: string; category: string; marketRegion?: string; feedAvailable: boolean; feedLabel: string; baseAsset: string; quoteAsset: string }>;
     };
 
     expect(response.status).toBe(200);
     expect(payload.results).toEqual(expect.arrayContaining([
       expect.objectContaining({ ticker: "GOLDIDX", productType: "index", category: "Index", feedAvailable: false, feedLabel: "CATALOG" }),
-      expect.objectContaining({ ticker: "GOLD", productType: "commodity", category: "Commodity", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ ticker: "XAU/USD", productType: "commodity", category: "Commodity", baseAsset: "XAU", quoteAsset: "USD", feedAvailable: false, feedLabel: "CATALOG" }),
       expect.objectContaining({ ticker: "GOLDMF", productType: "mutual-fund", category: "Fund", feedAvailable: false, feedLabel: "CATALOG" }),
       expect.objectContaining({ ticker: "GOLDBOND", productType: "fixed-income", category: "Fixed Income", feedAvailable: false, feedLabel: "CATALOG" }),
       expect.objectContaining({ ticker: "GOLDW", productType: "other", category: "Other", feedAvailable: false, feedLabel: "CATALOG" }),
     ]));
     expect(payload.results).toHaveLength(5);
+  });
+
+  it("enables Twelve Data commodity pairs only with the separate commodity entitlement", async () => {
+    vi.stubEnv("TWELVE_DATA_API_KEY", "test-api-key");
+    vi.stubEnv("TWELVE_DATA_DISPLAY_ENTITLEMENT", "internal");
+    vi.stubEnv("TWELVE_DATA_COMMODITY_ENTITLEMENT", "internal");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      status: "ok",
+      data: [{ symbol: "XAU/USD", instrument_name: "Gold Spot / U.S. Dollar", exchange: "COMMODITY", currency: "USD", instrument_type: "Precious Metal" }],
+    }), { status: 200 })));
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=TWELVE-DATA%3AXAU"));
+    const payload = await response.json() as { results: Array<{ ticker: string; feedAvailable: boolean; feedLabel: string }> };
+
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([
+      expect.objectContaining({ ticker: "XAU/USD", feedAvailable: true, feedLabel: "LIVE" }),
+    ]);
   });
 
   it("discovers authenticated Capital.com CFD instruments by broker epic", async () => {

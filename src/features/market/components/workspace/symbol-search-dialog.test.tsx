@@ -75,6 +75,27 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("selects a Twelve Data commodity pair with its native slash symbol", async () => {
+    const commodity = {
+      id: "twelve-data:COMMODITY:XAU/USD", providerId: "twelve-data", exchange: "COMMODITY",
+      ticker: "XAU/USD", providerSymbol: "XAU/USD", name: "Gold Spot / U.S. Dollar", baseAsset: "XAU",
+      quoteAsset: "USD", productType: "commodity", feedAvailable: true, feedLabel: "LIVE", category: "Commodity",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: [commodity], unavailableProviders: [], unconfiguredProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+    await waitFor(() => expect(screen.getByRole("option", { name: /XAU\/USD.*COMMODITY.*LIVE/ })).toBeInTheDocument());
+    await user.click(screen.getByRole("option", { name: /XAU\/USD.*COMMODITY.*LIVE/ }));
+    expect(useDashboardStore.getState().selectedSymbol).toBe("XAU/USD");
+    expect(useDashboardStore.getState().selectedInstrument.productType).toBe("commodity");
+    expect(useDashboardStore.getState().selectedInstrument.quoteCurrency).toBe("USD");
+    expect(useDashboardStore.getState().providerId).toBe("twelve-data");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("selects Alpha Vantage end-of-day instruments with region metadata and 1D timeframe", async () => {
     const result = {
       id: "alpha-vantage:United States:SPY",

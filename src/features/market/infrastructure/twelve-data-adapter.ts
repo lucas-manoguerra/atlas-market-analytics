@@ -22,10 +22,14 @@ const TWELVE_DATA_INTERVALS: Record<Timeframe, string> = {
 type TwelveDataFetcher = typeof fetch;
 
 function isSupportedRequest(request: MarketDataRequest): boolean {
+  const isCommodity = request.productType === "commodity";
+  const symbolPattern = isCommodity
+    ? /^[A-Z0-9][A-Z0-9./-]{0,19}$/
+    : /^[A-Z0-9][A-Z0-9.-]{0,19}$/;
   return Boolean(
-    (request.productType === "equity" || request.productType === "etf") &&
-    /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(request.symbol) &&
-    (!request.providerSymbol || /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(request.providerSymbol)) &&
+    (request.productType === "equity" || request.productType === "etf" || isCommodity) &&
+    symbolPattern.test(request.symbol) &&
+    (!request.providerSymbol || symbolPattern.test(request.providerSymbol)) &&
     (!request.exchange || /^[A-Z0-9 ._-]{2,40}$/i.test(request.exchange)),
   );
 }
@@ -126,12 +130,13 @@ export function createTwelveDataAdapter(
   apiKey = process.env.TWELVE_DATA_API_KEY,
   displayEntitlement = process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT,
   fetcher: TwelveDataFetcher = fetch,
+  commodityEntitlement = process.env.TWELVE_DATA_COMMODITY_ENTITLEMENT,
 ): MarketDataProvider {
   return {
     id: "twelve-data",
     displayName: "Twelve Data",
-    assetClasses: ["equities", "etfs"],
-    productTypes: ["equity", "etf"],
+    assetClasses: ["equities", "etfs", "commodities"],
+    productTypes: ["equity", "etf", "commodity"],
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: [],
     supportsSymbol: (request) => isSupportedRequest(request),
@@ -146,7 +151,13 @@ export function createTwelveDataAdapter(
         );
       }
       if (!isSupportedRequest(request)) {
-        throw new MarketDataProviderApiError("Twelve Data supports valid equity and ETF symbols only", 422);
+        throw new MarketDataProviderApiError("Twelve Data supports valid equity, ETF and commodity symbols only", 422);
+      }
+      if (request.productType === "commodity" && commodityEntitlement !== "internal") {
+        throw new MarketDataProviderApiError(
+          "Twelve Data commodity data requires a separately verified plan entitlement. Set TWELVE_DATA_COMMODITY_ENTITLEMENT=internal only after confirming access to the Commodity exchange.",
+          503,
+        );
       }
 
       const symbol = request.providerSymbol ?? request.symbol;
@@ -182,7 +193,7 @@ export function createTwelveDataAdapter(
         : typeof meta.currency === "string" && meta.currency.trim()
           ? meta.currency.trim().toUpperCase()
           : "USD";
-      const productType = request.productType === "etf" ? "etf" : "equity";
+      const productType = request.productType === "etf" || request.productType === "commodity" ? request.productType : "equity";
       const exchange = request.exchange ?? (typeof meta.exchange === "string" ? meta.exchange : "");
       const name = request.name ?? (typeof quote.name === "string" ? quote.name : request.symbol);
 
@@ -190,13 +201,13 @@ export function createTwelveDataAdapter(
         symbol: request.symbol,
         ticker: request.symbol,
         name,
-        category: "Equity",
+        category: productType === "commodity" ? "Commodity" : "Equity",
         productType,
         exchange,
         providerSymbol: symbol,
         providerId: "twelve-data",
-        quoteCurrency: currency,
-        volumeCurrency: currency,
+        quoteCurrency: request.quoteCurrency ?? currency,
+        volumeCurrency: request.quoteCurrency ?? currency,
         price,
         changePercent,
         volume24h: 0,

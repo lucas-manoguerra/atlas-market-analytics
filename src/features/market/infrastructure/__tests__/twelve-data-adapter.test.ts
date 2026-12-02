@@ -63,6 +63,67 @@ describe("Twelve Data adapter", () => {
     }
   });
 
+  it("normalizes a commodity pair with slash symbol and commodity category", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/quote?")) {
+        return new Response(JSON.stringify({
+          symbol: "XAU/USD", name: "Gold Spot / U.S. Dollar", exchange: "Commodity", currency: "USD",
+          close: "4210.25", percent_change: "0.65",
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        meta: { symbol: "XAU/USD", exchange: "Commodity", currency: "USD", type: "Commodity" },
+        values: [
+          { datetime: "2026-12-01", open: "4170", high: "4200", low: "4160", close: "4183", volume: "0" },
+          { datetime: "2026-12-02", open: "4183", high: "4220", low: "4175", close: "4210.25", volume: "0" },
+        ],
+      }), { status: 200 });
+    });
+    const commodityRequest = {
+      symbol: "XAU/USD",
+      providerSymbol: "XAU/USD",
+      exchange: "COMMODITY",
+      name: "Gold Spot / U.S. Dollar",
+      productType: "commodity" as const,
+      quoteCurrency: "USD",
+      timeframe: "1D" as const,
+    };
+    const adapter = createTwelveDataAdapter("test-api-key", "internal", fetchMock, "internal");
+
+    expect(adapter.supportsSymbol?.(commodityRequest)).toBe(true);
+    const snapshot = await adapter.getSnapshot(commodityRequest);
+
+    expect(snapshot).toMatchObject({
+      symbol: "XAU/USD",
+      ticker: "XAU/USD",
+      category: "Commodity",
+      productType: "commodity",
+      exchange: "COMMODITY",
+      providerSymbol: "XAU/USD",
+      quoteCurrency: "USD",
+      price: 4210.25,
+      changePercent: 0.65,
+    });
+    expect(snapshot.candles).toHaveLength(2);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("symbol=XAU%2FUSD");
+  });
+
+  it("requires a separate verified commodity entitlement before requesting commodity prices", async () => {
+    const commodityRequest = {
+      symbol: "XAU/USD",
+      providerSymbol: "XAU/USD",
+      exchange: "COMMODITY",
+      productType: "commodity" as const,
+      quoteCurrency: "USD",
+      timeframe: "1D" as const,
+    };
+    const adapter = createTwelveDataAdapter("test-api-key", "internal", createFetchMock());
+    await expect(adapter.getSnapshot(commodityRequest)).rejects.toMatchObject({
+      upstreamStatus: 503,
+      message: expect.stringContaining("TWELVE_DATA_COMMODITY_ENTITLEMENT"),
+    });
+  });
+
   it("maps Twelve Data intervals to provider-native intervals", async () => {
     const fetchMock = createFetchMock();
     const adapter = createTwelveDataAdapter("test-api-key", "internal", fetchMock);
@@ -91,6 +152,8 @@ describe("Twelve Data adapter", () => {
   it("rejects unsupported asset classes and malformed provider symbols", () => {
     const adapter = createTwelveDataAdapter("test-api-key", "internal", createFetchMock());
     expect(adapter.supportsSymbol?.({ ...request, productType: "forex" })).toBe(false);
+    expect(adapter.supportsSymbol?.({ ...request, productType: "commodity", symbol: "XAU/USD" })).toBe(true);
+    expect(adapter.supportsSymbol?.({ ...request, productType: "equity", symbol: "XAU/USD" })).toBe(false);
     expect(adapter.supportsSymbol?.({ ...request, symbol: "QQQ&apikey=leak" })).toBe(false);
     expect(adapter.supportsSymbol?.({ ...request, providerSymbol: "QQQ&apikey=leak" })).toBe(false);
   });

@@ -32,7 +32,7 @@ describe("market data provider registry", () => {
     expect(marketDataProviders.get("binance-usdm-futures").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("bybit-linear").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("okx-swap").productTypes).toContain("perpetual");
-    expect(marketDataProviders.get("twelve-data").productTypes).toEqual(["equity", "etf"]);
+    expect(marketDataProviders.get("twelve-data").productTypes).toEqual(["equity", "etf", "commodity"]);
     expect(marketDataProviders.get("alpha-vantage").productTypes).toEqual(["equity", "etf", "forex"]);
     expect(marketDataProviders.get("capital-com").productTypes).toEqual(["cfd"]);
     expect(marketDataProviders.get("oanda-v20").productTypes).toEqual(["cfd"]);
