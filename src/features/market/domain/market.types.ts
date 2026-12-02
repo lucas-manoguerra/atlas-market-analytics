@@ -1,0 +1,71 @@
+export const MARKET_SYMBOLS = ["BTCUSD", "ETHUSD", "SOLUSD", "AAPL", "NVDA", "EURUSD"] as const;
+
+export type MarketSymbol = (typeof MARKET_SYMBOLS)[number];
+export const TIMEFRAMES = ["1m", "5m", "15m", "1H", "4H", "1D", "1W"] as const;
+export type Timeframe = (typeof TIMEFRAMES)[number];
+
+export interface Candle {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface MarketInstrument {
+  symbol: MarketSymbol;
+  ticker: string;
+  name: string;
+  category: "Crypto" | "Equity" | "Forex";
+  price: number;
+  changePercent: number;
+  volume24h: number;
+  marketCap: number;
+}
+
+export interface MarketSnapshot extends MarketInstrument {
+  candles: Candle[];
+}
+
+export const MARKET_CATALOG: readonly MarketInstrument[] = [
+  { symbol: "BTCUSD", ticker: "BTCUSD", name: "Bitcoin / U.S. Dollar", category: "Crypto", price: 67_431.2, changePercent: 2.42, volume24h: 28_430_000_000, marketCap: 1_330_000_000_000 },
+  { symbol: "ETHUSD", ticker: "ETHUSD", name: "Ethereum / U.S. Dollar", category: "Crypto", price: 3_521.84, changePercent: 1.86, volume24h: 12_870_000_000, marketCap: 423_000_000_000 },
+  { symbol: "SOLUSD", ticker: "SOLUSD", name: "Solana / U.S. Dollar", category: "Crypto", price: 184.62, changePercent: -0.74, volume24h: 2_140_000_000, marketCap: 82_000_000_000 },
+  { symbol: "AAPL", ticker: "AAPL", name: "Apple Inc.", category: "Equity", price: 228.41, changePercent: 0.92, volume24h: 8_540_000_000, marketCap: 3_420_000_000_000 },
+  { symbol: "NVDA", ticker: "NVDA", name: "NVIDIA Corporation", category: "Equity", price: 143.85, changePercent: 3.18, volume24h: 11_260_000_000, marketCap: 3_510_000_000_000 },
+  { symbol: "EURUSD", ticker: "EURUSD", name: "Euro / U.S. Dollar", category: "Forex", price: 1.0842, changePercent: 0.16, volume24h: 1_920_000_000, marketCap: 0 },
+];
+
+export function isMarketSymbol(value: string | null): value is MarketSymbol {
+  return value !== null && MARKET_SYMBOLS.some((symbol) => symbol === value);
+}
+
+export function isTimeframe(value: string | null): value is Timeframe {
+  return value !== null && TIMEFRAMES.some((timeframe) => timeframe === value);
+}
+
+export function isMarketSnapshot(value: unknown): value is MarketSnapshot {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  const numericFields = ["price", "changePercent", "volume24h", "marketCap"] as const;
+
+  return (
+    isMarketSymbol(typeof candidate.symbol === "string" ? candidate.symbol : null) &&
+    typeof candidate.name === "string" &&
+    typeof candidate.ticker === "string" &&
+    typeof candidate.category === "string" &&
+    numericFields.every((field) => typeof candidate[field] === "number") &&
+    Array.isArray(candidate.candles) &&
+    candidate.candles.every(isCandle)
+  );
+}
+
+function isCandle(value: unknown): value is Candle {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+
+  return ["time", "open", "high", "low", "close", "volume"].every(
+    (field) => typeof candidate[field] === "number",
+  );
+}

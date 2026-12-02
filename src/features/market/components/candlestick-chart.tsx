@@ -1,0 +1,235 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import {
+  CandlestickSeries,
+  ColorType,
+  createChart,
+  HistogramSeries,
+  LineSeries,
+  type IChartApi,
+  type ISeriesApi,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import type { Candle } from "@/features/market/domain/market.types";
+
+export type ChartMode = "candles" | "line";
+
+interface CandlestickChartProps {
+  candles: Candle[];
+  symbol: string;
+  mode?: ChartMode;
+  showSma?: boolean;
+  showVolume?: boolean;
+  visibleBars?: number;
+}
+
+function calculateSma(candles: readonly Candle[], period: number) {
+  return candles.flatMap((candle, index) => {
+    if (index < period - 1) return [];
+    const average = candles
+      .slice(index - period + 1, index + 1)
+      .reduce((sum, item) => sum + item.close, 0) / period;
+
+    return [{ time: candle.time as UTCTimestamp, value: average }];
+  });
+}
+
+export function CandlestickChart({
+  candles,
+  symbol,
+  mode = "candles",
+  showSma = false,
+  showVolume = true,
+  visibleBars,
+}: CandlestickChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const lineSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const smaSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const chart = createChart(container, {
+      width: container.clientWidth,
+      height: Math.max(280, container.clientHeight),
+      layout: {
+        background: { type: ColorType.Solid, color: "#131722" },
+        textColor: "#787b86",
+        fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+        fontSize: 11,
+        attributionLogo: true,
+      },
+      grid: {
+        vertLines: { color: "rgba(42, 46, 57, 0.72)" },
+        horzLines: { color: "rgba(42, 46, 57, 0.72)" },
+      },
+      rightPriceScale: {
+        borderColor: "#2a2e39",
+        scaleMargins: { top: 0.08, bottom: 0.22 },
+        entireTextOnly: true,
+      },
+      timeScale: {
+        borderColor: "#2a2e39",
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 5,
+        barSpacing: 7,
+        minBarSpacing: 2,
+      },
+      crosshair: {
+        mode: 0,
+        vertLine: {
+          color: "#7584a0",
+          width: 1,
+          style: 3,
+          labelBackgroundColor: "#363a45",
+        },
+        horzLine: {
+          color: "#7584a0",
+          width: 1,
+          style: 3,
+          labelBackgroundColor: "#363a45",
+        },
+      },
+      localization: {
+        locale: "en-US",
+      },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: true,
+      },
+      handleScale: {
+        axisPressedMouseMove: true,
+        mouseWheel: true,
+        pinch: true,
+      },
+    });
+
+    const candlesSeries = chart.addSeries(CandlestickSeries, {
+      upColor: "#089981",
+      downColor: "#f23645",
+      borderUpColor: "#089981",
+      borderDownColor: "#f23645",
+      wickUpColor: "#089981",
+      wickDownColor: "#f23645",
+      priceLineColor: "#2962ff",
+      lastValueVisible: true,
+    });
+
+    const lineSeries = chart.addSeries(LineSeries, {
+      color: "#2962ff",
+      lineWidth: 2,
+      lastValueVisible: true,
+      priceLineVisible: true,
+      crosshairMarkerVisible: true,
+    });
+
+    const smaSeries = chart.addSeries(LineSeries, {
+      color: "#f5b544",
+      lineWidth: 2,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      crosshairMarkerVisible: false,
+    });
+
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "volume",
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+
+    chart.priceScale("volume").applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 },
+      visible: false,
+      autoScale: true,
+    });
+
+    chartRef.current = chart;
+    candleSeriesRef.current = candlesSeries;
+    lineSeriesRef.current = lineSeries;
+    smaSeriesRef.current = smaSeries;
+    volumeSeriesRef.current = volumeSeries;
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      chart.applyOptions({
+        width: Math.max(280, Math.floor(entry.contentRect.width)),
+        height: Math.max(260, Math.floor(entry.contentRect.height)),
+      });
+    });
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      chart.remove();
+      chartRef.current = null;
+      candleSeriesRef.current = null;
+      lineSeriesRef.current = null;
+      smaSeriesRef.current = null;
+      volumeSeriesRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (candles.length === 0) return;
+
+    const candleData = candles.map((candle) => ({
+      time: candle.time as UTCTimestamp,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close,
+    }));
+    const lineData = candles.map((candle) => ({
+      time: candle.time as UTCTimestamp,
+      value: candle.close,
+    }));
+    const volumeData = candles.map((candle) => ({
+      time: candle.time as UTCTimestamp,
+      value: candle.volume,
+      color: candle.close >= candle.open
+        ? "rgba(8, 153, 129, 0.36)"
+        : "rgba(242, 54, 69, 0.36)",
+    }));
+
+    candleSeriesRef.current?.setData(candleData);
+    lineSeriesRef.current?.setData(lineData);
+    smaSeriesRef.current?.setData(calculateSma(candles, 20));
+    volumeSeriesRef.current?.setData(volumeData);
+    const timeScale = chartRef.current?.timeScale();
+    if (timeScale && visibleBars) {
+      const lastIndex = candles.length - 1;
+      timeScale.setVisibleLogicalRange({
+        from: Math.max(0, lastIndex - visibleBars + 1),
+        to: lastIndex,
+      });
+    } else {
+      timeScale?.fitContent();
+    }
+  }, [candles, visibleBars]);
+
+  useEffect(() => {
+    candleSeriesRef.current?.applyOptions({ visible: mode === "candles" });
+    lineSeriesRef.current?.applyOptions({ visible: mode === "line" });
+    smaSeriesRef.current?.applyOptions({ visible: showSma });
+    volumeSeriesRef.current?.applyOptions({ visible: showVolume });
+  }, [mode, showSma, showVolume]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="candlestick-chart"
+      role="img"
+      aria-label={`${mode === "candles" ? "Candlestick" : "Line"} chart for ${symbol}, showing ${candles.length} data points`}
+    />
+  );
+}
