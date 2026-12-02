@@ -122,6 +122,7 @@ export function TradingWorkspace() {
   const isTwelveDataAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "twelve-data";
   const isAlphaVantageAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "alpha-vantage";
   const isCapitalComAvailable = instrument.productType === "cfd" && providerId === "capital-com";
+  const isOandaAvailable = instrument.productType === "cfd" && providerId === "oanda-v20";
   const isMockAvailable = MARKET_SYMBOLS.some((symbol) => symbol === selectedSymbol);
   const selectedProvider = getMarketDataProviderOption(providerId);
   const selectedProviderOption = MARKET_DATA_PROVIDER_OPTIONS.find((option) => option.id === providerId);
@@ -215,7 +216,9 @@ export function TradingWorkspace() {
                       ? !isAlphaVantageAvailable
                       : option.id === "capital-com"
                         ? !isCapitalComAvailable
-                        : !isCryptoAvailable}>
+                        : option.id === "oanda-v20"
+                          ? !isOandaAvailable
+                          : !isCryptoAvailable}>
                   {option.displayName}
                 </option>
               ))}
