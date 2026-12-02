@@ -108,6 +108,28 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("selects a Capital.com CFD as a broker-specific instrument", async () => {
+    const cfd = {
+      id: "capital-com:CFD:AAPL_CFD", providerId: "capital-com", exchange: "CAPITAL.COM",
+      ticker: "AAPL_CFD", providerSymbol: "AAPL_CFD", name: "Apple CFD", baseAsset: "AAPL_CFD",
+      quoteAsset: "USD", productType: "cfd", feedAvailable: true, feedLabel: "LIVE", category: "CFD",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: [cfd], unavailableProviders: [], unconfiguredProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+    const option = await screen.findByRole("option", { name: /AAPL_CFD.*CAPITAL.COM.*LIVE/ });
+    await user.click(option);
+    expect(useDashboardStore.getState().selectedSymbol).toBe("AAPL_CFD");
+    expect(useDashboardStore.getState().selectedInstrument).toMatchObject({
+      productType: "cfd", category: "CFD", exchange: "CAPITAL.COM", providerSymbol: "AAPL_CFD",
+    });
+    expect(useDashboardStore.getState().providerId).toBe("capital-com");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("shows discovered-only symbols without pretending the chart feed is connected", async () => {
     render(<SymbolSearchDialog onClose={vi.fn()} />);
 

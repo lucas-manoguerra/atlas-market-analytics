@@ -4,7 +4,7 @@ A modular trading workstation built with Next.js App Router, TypeScript, Tailwin
 
 ## Getting started
 
-For Twelve Data equities/ETFs, copy `.env.example` to `.env.local` and set `TWELVE_DATA_API_KEY`. Set `TWELVE_DATA_DISPLAY_ENTITLEMENT=internal` only after confirming that your Twelve Data plan permits internal chart display. Basic is non-display only. Keep the key server-side; never prefix it with `NEXT_PUBLIC_`. The provider remains catalogue-only until both settings are valid.
+Copy `.env.example` to `.env.local` for optional provider credentials. Twelve Data equities/ETFs require `TWELVE_DATA_API_KEY` and `TWELVE_DATA_DISPLAY_ENTITLEMENT=internal` after verifying internal-display rights. Alpha Vantage requires `ALPHA_VANTAGE_API_KEY` and `ALPHA_VANTAGE_USAGE=personal` for eligible personal, non-commercial use. Capital.com CFDs require `CAPITAL_COM_API_KEY`, `CAPITAL_COM_IDENTIFIER` and `CAPITAL_COM_PASSWORD` (the custom API-key password, not necessarily the account login password); the default environment is `demo`. Capital.com API keys are trading-privileged (there is no read-only key), so protect them as high-privilege secrets. Keep every credential server-side; never prefix keys with `NEXT_PUBLIC_`.
 
 Requirements: Node.js 22.12.0+ and pnpm 12.16.1 (the exact version is pinned in `package.json`).
 
@@ -20,13 +20,13 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/`: Trading workspace with chart, drawing toolbar, watchlist and symbol details.
 - `/providers`: Provider discovery catalogue and comparison shortlist.
 - `/api/market`: Server-side market data route with provider selection via `?provider=<id>`.
-- `/api/market/symbols`: Cached public exchange symbol discovery with exchange-prefix search and offset pagination.
+- `/api/market/symbols`: Cached provider symbol discovery with exchange-prefix search and offset pagination.
 
 ## Trading workspace
 
 The terminal uses a TradingView Supercharts-inspired composition: top symbol/timeframe/indicator toolbar, left drawing-tool rail, central chart, right watchlist/detail dock and bottom analysis tabs. Atlas retains its own identity and does not use TradingView's proprietary branding or charting assets.
 
-Implemented chart interactions include Search Symbol (`/` or `Ctrl/Cmd+K`), uppercase input, `EXCHANGE:SYMBOL` filtering, public exchange directory results, feed-availability labels, timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering. The search directory supports provider-native equity and ETF symbols with exchange metadata; Twelve Data results use the `TWELVE-DATA:SYMBOL` prefix. Alpha Vantage also discovers six-letter Forex pairs (for example `ALPHA-VANTAGE:EURUSD`) without spending a symbol-search API call.
+Implemented chart interactions include Search Symbol (`/` or `Ctrl/Cmd+K`), uppercase input, `EXCHANGE:SYMBOL` filtering, public exchange and broker directory results, feed-availability labels, timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering. The search directory supports provider-native equity and ETF symbols with exchange metadata; Twelve Data results use the `TWELVE-DATA:SYMBOL` prefix. Alpha Vantage also discovers six-letter Forex pairs (for example `ALPHA-VANTAGE:EURUSD`) without spending a symbol-search API call.
 
 The current drawing toolbar and bottom analysis panels are UI scaffolds: selecting a drawing tool updates the active state, but the drawing primitives, Pine editor, strategy testing, broker execution and persistent workspace layouts are not implemented yet.
 
@@ -46,10 +46,12 @@ The directory snapshot is sourced from [Awesome Trading Services, Market Data AP
 - `features/market/infrastructure/bybit-linear-adapter.ts`: public Bybit Linear perpetual market data.
 - `features/market/infrastructure/okx-swap-adapter.ts`: public OKX Swap market data.
 - `features/market/infrastructure/twelve-data-adapter.ts`: credentialed Twelve Data REST adapter for exchange-qualified equities and ETFs.
-- `app/api/market/symbols/route.ts`: cached symbol directories for Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap, BingX Swap and credentialed Twelve Data symbol search.
+- `features/market/infrastructure/alpha-vantage-adapter.ts`: personal-use EOD equities, ETFs and Forex.
+- `features/market/infrastructure/capital-com-adapter.ts`: authenticated broker-specific CFD snapshots and historical candles.
+- `app/api/market/symbols/route.ts`: cached symbol directories for Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap, BingX Swap and credentialed Twelve Data and Capital.com symbol search.
 - `features/providers/data/trading-services.catalog.json`: public discovery metadata, separate from the active adapter registry.
 
-The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. Binance, Bybit and OKX adapters use public REST endpoints and do not require API credentials. Twelve Data uses a server-only API key. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to exchange-native USDT pairs and displays USDT as the quote asset. Search Symbol discovers instruments from public exchange directories, cached server-side for one hour. A discovered instrument is marked LIVE only when the selected provider has an active chart adapter for that exact supported pair; other directory results are visible but disabled until a compatible adapter is implemented. Search currently discovers Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap. When `TWELVE_DATA_API_KEY` is configured server-side, it also discovers equities and ETFs through Twelve Data. Provider-native ticker and exchange identity are retained in the selected instrument. WebSocket streams, CFDs, order execution and private account access remain separate work.
+The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. Binance, Bybit and OKX adapters use public REST endpoints and do not require API credentials. Twelve Data uses a server-only API key. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to exchange-native USDT pairs and displays USDT as the quote asset. Search Symbol discovers instruments from public exchange and authenticated broker directories. A discovered instrument is selectable only when the selected provider has an active chart adapter for that exact product and provider-native symbol; source freshness is labeled LIVE, DELAYED, EOD or PERIODIC. Other directory results remain visible but disabled until a compatible adapter is implemented. Search currently discovers Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap. When credentials are configured, it also discovers equities/ETFs through Twelve Data and Alpha Vantage, and broker-specific markets through Capital.com. Provider-native ticker and exchange identity are retained in the selected instrument. Capital.com CFD market data requires server-side API credentials; order execution is not exposed. OANDA is the next broker integration. Google Finance and Yahoo Finance remain on the roadmap pending documented/authorized data APIs and display rights; Atlas does not scrape either site.
 
 ## Architecture
 

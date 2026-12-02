@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { getCapitalComCredentials, searchCapitalComMarkets } from "@/features/market/infrastructure/capital-com-client";
 
-type ProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "forex";
+type ProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "forex" | "cfd";
 
 export interface DiscoveredMarketSymbol {
   id: string;
@@ -14,9 +15,9 @@ export interface DiscoveredMarketSymbol {
   productType: ProductType;
   status: "trading";
   feedAvailable: boolean;
-  category: "Crypto" | "Equity" | "Forex";
+  category: "Crypto" | "Equity" | "Forex" | "CFD";
   marketRegion?: string;
-  feedLabel: "LIVE" | "EOD" | "PERIODIC" | "CATALOG";
+  feedLabel: "LIVE" | "EOD" | "PERIODIC" | "DELAYED" | "CATALOG";
 }
 
 interface ProviderDirectory {
@@ -69,7 +70,9 @@ function createResult(
       : productType === "perpetual"
         ? `${providerSymbol}.P`
         : providerSymbol;
-  const feedAvailable = providerId === "twelve-data"
+  const feedAvailable = providerId === "capital-com"
+    ? Boolean(getCapitalComCredentials()) && productType === "cfd"
+    : providerId === "twelve-data"
     ? Boolean(process.env.TWELVE_DATA_API_KEY) && process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal" &&
       (productType === "equity" || productType === "etf")
     : providerId === "alpha-vantage"
@@ -89,7 +92,7 @@ function createResult(
     status: "trading",
     feedAvailable,
     feedLabel: feedAvailable ? (providerId === "alpha-vantage" ? (productType === "forex" ? "PERIODIC" : "EOD") : "LIVE") : "CATALOG",
-    category: productType === "forex" ? "Forex" : productType === "equity" || productType === "etf" ? "Equity" : "Crypto",
+    category: productType === "cfd" ? "CFD" : productType === "forex" ? "Forex" : productType === "equity" || productType === "etf" ? "Equity" : "Crypto",
     ...(marketRegion ? { marketRegion } : {}),
   };
 }
@@ -227,6 +230,20 @@ async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
   });
 }
 
+async function loadCapitalCom(term: string): Promise<DiscoveredMarketSymbol[]> {
+  if (!getCapitalComCredentials()) return [];
+  const payload = record(await searchCapitalComMarkets(term));
+  return records(payload?.markets).flatMap((item) => {
+    const epic = text(item.epic);
+    const name = text(item.instrumentName);
+    const currency = text(item.currency) ?? "UNK";
+    const status = text(item.marketStatus);
+    if (!epic || !name || status !== "TRADEABLE") return [];
+    const result = createResult("capital-com", "CAPITAL.COM", epic, epic, currency, "cfd", name);
+    return [{ ...result, id: `capital-com:CFD:${epic}`, ticker: epic, feedAvailable: true, feedLabel: item.delayTime === 0 ? "LIVE" : "DELAYED" }];
+  });
+}
+
 async function loadAlphaVantage(term: string): Promise<DiscoveredMarketSymbol[]> {
   const apiKey = process.env.ALPHA_VANTAGE_API_KEY;
   if (!apiKey) return [];
@@ -314,6 +331,9 @@ export async function GET(request: Request): Promise<NextResponse> {
     (!exchange || "TWELVE DATA".includes(exchange) || "TWELVE-DATA".includes(exchange));
   const twelveDataDisplayEnabled = Boolean(process.env.TWELVE_DATA_API_KEY) &&
     process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal";
+  const capitalComRequested = (!requestedProvider || requestedProvider === "capital-com") &&
+    (!exchange || "CAPITAL.COM".includes(exchange) || "CAPITAL-COM".includes(exchange));
+  const capitalComConfigured = Boolean(getCapitalComCredentials());
   const alphaVantageRequested = requestedProvider === "alpha-vantage" ||
     Boolean(exchange && ("ALPHA VANTAGE".includes(exchange) || "ALPHA-VANTAGE".includes(exchange)));
   const alphaVantageEnabled = Boolean(process.env.ALPHA_VANTAGE_API_KEY) &&
@@ -321,6 +341,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const unconfiguredProviders = [
     ...(twelveDataRequested && !twelveDataDisplayEnabled ? ["twelve-data"] : []),
     ...(alphaVantageRequested && !alphaVantageEnabled ? ["alpha-vantage"] : []),
+    ...(capitalComRequested && !capitalComConfigured ? ["capital-com"] : []),
   ];
   const directories = PROVIDER_DIRECTORIES.filter((provider) =>
     (!requestedProvider || provider.providerId === requestedProvider) &&
@@ -333,6 +354,9 @@ export async function GET(request: Request): Promise<NextResponse> {
       : []),
     ...(term.length > 0 && process.env.ALPHA_VANTAGE_API_KEY && alphaVantageRequested
       ? [{ providerId: "alpha-vantage", exchange: "ALPHA VANTAGE", load: () => loadAlphaVantage(term) }]
+      : []),
+    ...(term.length > 0 && capitalComConfigured && capitalComRequested
+      ? [{ providerId: "capital-com", exchange: "CAPITAL.COM", load: () => loadCapitalCom(term) }]
       : []),
   ];
   if (selectedDirectories.length === 0) {

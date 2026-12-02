@@ -102,6 +102,75 @@ describe("market symbol directory", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("discovers authenticated Capital.com CFD instruments by broker epic", async () => {
+    vi.stubEnv("CAPITAL_COM_API_KEY", "test-capital-key");
+    vi.stubEnv("CAPITAL_COM_IDENTIFIER", "demo@example.test");
+    vi.stubEnv("CAPITAL_COM_PASSWORD", "test-password");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/session")) {
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("X-CAP-API-KEY")).toBe("test-capital-key");
+        return new Response("{}", { status: 200, headers: { CST: "cst-token", "X-SECURITY-TOKEN": "account-token" } });
+      }
+      expect(url.pathname).toBe("/api/v1/markets");
+      expect(url.searchParams.get("searchTerm")).toBe("AAPL");
+      expect(new Headers(init?.headers).get("CST")).toBe("cst-token");
+      return new Response(JSON.stringify({ markets: [
+        { epic: "AAPL_CFD", instrumentName: "Apple CFD", currency: "USD", marketStatus: "TRADEABLE", delayTime: 0 },
+        { epic: "AAPL_CFD_DELAYED", instrumentName: "Apple CFD delayed", currency: "USD", marketStatus: "TRADEABLE", delayTime: 15 },
+        { epic: "AAPL_CFD_CLOSED", instrumentName: "Closed Apple CFD", currency: "USD", marketStatus: "CLOSED" },
+      ] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=CAPITAL.COM%3AAAPL"));
+    const payload = await response.json() as { results: Array<{ providerId: string; ticker: string; productType: string; category: string; feedAvailable: boolean; feedLabel: string }> };
+
+    expect(response.status).toBe(200);
+    expect(payload.results.find((item) => item.ticker === "AAPL_CFD")).toMatchObject({
+      providerId: "capital-com", productType: "cfd", category: "CFD", feedAvailable: true, feedLabel: "LIVE",
+    });
+    expect(payload.results.find((item) => item.ticker === "AAPL_CFD_DELAYED")).toMatchObject({ feedAvailable: true, feedLabel: "DELAYED" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("includes Capital.com in unprefixed global symbol discovery when credentials are configured", async () => {
+    vi.stubEnv("CAPITAL_COM_API_KEY", "test-capital-key");
+    vi.stubEnv("CAPITAL_COM_IDENTIFIER", "demo@example.test");
+    vi.stubEnv("CAPITAL_COM_PASSWORD", "test-password");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/session")) {
+        return new Response("{}", { status: 200, headers: { CST: "cst-token", "X-SECURITY-TOKEN": "account-token" } });
+      }
+      if (url.pathname.endsWith("/api/v1/markets")) {
+        return new Response(JSON.stringify({ markets: [
+          { epic: "AAPL_CFD", instrumentName: "Apple CFD", marketStatus: "TRADEABLE", delayTime: 0 },
+        ] }), { status: 200 });
+      }
+      if (url.hostname === "data-api.binance.vision") return new Response("[]", { status: 200 });
+      if (url.hostname === "fapi.binance.com") return new Response(JSON.stringify({ symbols: [] }), { status: 200 });
+      if (url.hostname === "api.bybit.com") return new Response(JSON.stringify({ retCode: 0, result: { list: [], nextPageCursor: "" } }), { status: 200 });
+      if (url.hostname === "www.okx.com") return new Response(JSON.stringify({ code: "0", data: [] }), { status: 200 });
+      if (url.hostname === "open-api.bingx.com") return new Response(JSON.stringify({ code: 0, data: [] }), { status: 200 });
+      throw new Error(`Unexpected provider request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=AAPL"));
+    const payload = await response.json() as { results: Array<{ providerId: string; ticker: string; feedAvailable: boolean }> };
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([expect.objectContaining({ providerId: "capital-com", ticker: "AAPL_CFD", feedAvailable: true })]);
+  });
+
+  it("reports Capital.com as unconfigured when its broker credentials are absent", async () => {
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=CAPITAL.COM%3AAAPL"));
+    const payload = await response.json() as { results: unknown[]; unconfiguredProviders: string[] };
+    expect(payload.results).toEqual([]);
+    expect(payload.unconfiguredProviders).toContain("capital-com");
+  });
+
   it("reports Twelve Data as unconfigured when no server API key is present", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);

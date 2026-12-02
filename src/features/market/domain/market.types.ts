@@ -25,7 +25,7 @@ export interface MarketInstrument {
   symbol: MarketSymbol;
   ticker: string;
   name: string;
-  category: "Crypto" | "Equity" | "Forex";
+  category: "Crypto" | "Equity" | "Forex" | "CFD";
   productType: MarketProductType;
   quoteCurrency: string;
   volumeCurrency: string;
