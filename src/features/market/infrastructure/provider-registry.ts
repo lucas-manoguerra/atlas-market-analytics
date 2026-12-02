@@ -5,6 +5,7 @@ import {
 import { binanceSpotAdapter } from "./binance-spot-adapter";
 import { binanceUsdmFuturesAdapter } from "./binance-usdm-futures-adapter";
 import { bybitLinearAdapter } from "./bybit-linear-adapter";
+import { bingxSwapAdapter } from "./bingx-swap-adapter";
 import { mockMarketAdapter } from "./mock-market-adapter";
 import { okxSwapAdapter } from "./okx-swap-adapter";
 import { twelveDataAdapter } from "./twelve-data-adapter";
@@ -50,6 +51,7 @@ marketDataProviders.register(binanceSpotAdapter);
 marketDataProviders.register(binanceUsdmFuturesAdapter);
 marketDataProviders.register(bybitLinearAdapter);
 marketDataProviders.register(okxSwapAdapter);
+marketDataProviders.register(bingxSwapAdapter);
 marketDataProviders.register(twelveDataAdapter);
 marketDataProviders.register(alphaVantageAdapter);
 marketDataProviders.register(capitalComAdapter);

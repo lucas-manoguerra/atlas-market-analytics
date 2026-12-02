@@ -8,7 +8,7 @@ import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 const directoryResults = [
   { id: "binance-spot:BTCUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "BTCUSDT", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
   { id: "binance-usdm-futures:BTCUSDT", providerId: "binance-usdm-futures", exchange: "BINANCE", ticker: "BTCUSDT.P", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true, category: "Crypto" },
-  { id: "bingx-swap:BTC-USDT", providerId: "bingx-swap", exchange: "BINGX", ticker: "BTCUSDT.P", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: false, category: "Crypto" },
+  { id: "bingx-swap:BTC-USDT", providerId: "bingx-swap", exchange: "BINGX", ticker: "BTCUSDT.P", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true, category: "Crypto" },
   { id: "binance-spot:ETHUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "ETHUSDT", providerSymbol: "ETHUSDT", name: "ETH / USDT", baseAsset: "ETH", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto" },
 ];
 
@@ -173,11 +173,19 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("shows discovered-only symbols without pretending the chart feed is connected", async () => {
+  it("selects a connected BingX perpetual instrument using its native contract symbol", async () => {
+    const user = userEvent.setup();
     render(<SymbolSearchDialog onClose={vi.fn()} />);
 
-    await waitFor(() => expect(screen.getByRole("option", { name: /BINGX.*CATALOG/ })).toBeDisabled());
-    expect(screen.getByText("BINGX")).toBeInTheDocument();
+    const option = await screen.findByRole("option", { name: /BINGX.*LIVE/ });
+    expect(option).toBeEnabled();
+    await user.click(option);
+
+    expect(useDashboardStore.getState().providerId).toBe("bingx-swap");
+    expect(useDashboardStore.getState().selectedSymbol).toBe("BTCUSD");
+    expect(useDashboardStore.getState().selectedInstrument).toMatchObject({
+      exchange: "BINGX", productType: "perpetual", providerSymbol: "BTC-USDT",
+    });
   });
 
   it("filters the expanded Twelve Data catalogue while keeping unsupported asset classes disabled", async () => {
