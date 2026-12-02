@@ -20,7 +20,7 @@ export function useMarketData() {
   const key = `/api/market?${params.toString()}`;
 
   return useSWR<MarketSnapshot, Error>(key, fetchMarketSnapshot, {
-    refreshInterval: providerId === "mock" ? 30_000 : providerId === "twelve-data" ? 60_000 : providerId === "alpha-vantage" ? 21_600_000 : 15_000,
+    refreshInterval: providerId === "capital-com" || providerId === "oanda-v20" ? 0 : providerId === "mock" ? 30_000 : providerId === "twelve-data" ? 60_000 : providerId === "alpha-vantage" ? 21_600_000 : 15_000,
     revalidateOnFocus: true,
     keepPreviousData: true,
     shouldRetryOnError: false,

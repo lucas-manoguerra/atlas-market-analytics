@@ -99,7 +99,7 @@ export function createCapitalComClient(
     }
   }
 
-  return { request };
+  return { request, getSession, ping: () => request("/api/v1/ping") };
 }
 
 type CapitalComClient = ReturnType<typeof createCapitalComClient>;

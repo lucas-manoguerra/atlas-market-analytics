@@ -4,6 +4,7 @@ import { useDashboardStore } from "@/store/dashboard-store";
 import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 import { getMarketDataProviderOption } from "@/features/market/domain/market-data-provider";
 import { useMarketData } from "@/features/market/hooks/use-market-data";
+import { useMarketStream } from "@/features/market/hooks/use-market-stream";
 import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Ellipsis, Plus } from "lucide-react";
 
@@ -14,6 +15,7 @@ export function MarketWatchlist() {
   const setSelectedSymbol = useDashboardStore((state) => state.setSelectedSymbol);
   const setSelectedInstrument = useDashboardStore((state) => state.setSelectedInstrument);
   const { data } = useMarketData();
+  const { quote: streamQuote } = useMarketStream();
   const selectedProvider = getMarketDataProviderOption(providerId);
   const isPublicProvider = providerId !== "mock";
 
@@ -44,8 +46,11 @@ export function MarketWatchlist() {
             (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
             (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
             ? data : undefined;
-          const liveInstrument = isSelected && selectedSnapshot ? selectedSnapshot : instrument;
-          const isProviderLive = isSelected && isPublicProvider && selectedSnapshot !== undefined;
+          const matchingStreamQuote = isSelected && streamQuote?.symbol === (instrument.providerSymbol ?? instrument.symbol) ? streamQuote : null;
+          const liveInstrument = matchingStreamQuote
+            ? { ...(selectedSnapshot ?? instrument), price: matchingStreamQuote.price }
+            : isSelected && selectedSnapshot ? selectedSnapshot : instrument;
+          const isProviderLive = isSelected && isPublicProvider && (selectedSnapshot !== undefined || matchingStreamQuote !== null);
           const positive = liveInstrument.changePercent >= 0;
           const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
 
@@ -66,16 +71,16 @@ export function MarketWatchlist() {
               <span className="watchlist-symbol-copy">
                 <strong>{liveInstrument.ticker}</strong>
                 <small>{isProviderLive
-                  ? selectedProvider.displayName.toUpperCase()
+                  ? matchingStreamQuote ? "LIVE STREAM" : selectedProvider.displayName.toUpperCase()
                   : isSelected && isPublicProvider
                     ? "CONNECTING " + selectedProvider.displayName.toUpperCase()
                     : "ATLAS DEMO"}</small>
               </span>
-              <span className="watchlist-last">{isSelected && isPublicProvider && !selectedSnapshot
+              <span className="watchlist-last">{isSelected && isPublicProvider && !selectedSnapshot && !matchingStreamQuote
                 ? "—"
                 : formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 }).replace(liveInstrument.quoteCurrency, "").trim()}</span>
               <span className={positive ? "watchlist-percent positive" : "watchlist-percent negative"}>
-                {isSelected && isPublicProvider && !selectedSnapshot ? "—" : <><ChangeIcon size={11} /> {formatPercent(liveInstrument.changePercent)}</>}
+                {isSelected && isPublicProvider && !selectedSnapshot && !matchingStreamQuote ? "—" : <><ChangeIcon size={11} /> {formatPercent(liveInstrument.changePercent)}</>}
               </span>
             </button>
           );
@@ -96,7 +101,10 @@ export function MarketWatchlist() {
             (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
             (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
             ? data : undefined;
-          const liveInstrument = selectedSnapshot ?? instrument;
+          const matchingStreamQuote = streamQuote?.symbol === (instrument.providerSymbol ?? instrument.symbol) ? streamQuote : null;
+          const liveInstrument = matchingStreamQuote
+            ? { ...(selectedSnapshot ?? instrument), price: matchingStreamQuote.price }
+            : selectedSnapshot ?? instrument;
 
           return (
             <div className="instrument-details-content" key={instrument.symbol}>
@@ -105,10 +113,10 @@ export function MarketWatchlist() {
                 <div><strong>{liveInstrument.name}</strong><small>{liveInstrument.ticker} · {instrument.category}</small></div>
               </div>
               <strong className="instrument-details-price">
-                {isPublicProvider && !selectedSnapshot ? "—" : formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 })}
+                {isPublicProvider && !selectedSnapshot && !matchingStreamQuote ? "—" : formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 })}
               </strong>
               <span className={liveInstrument.changePercent >= 0 ? "instrument-details-change positive" : "instrument-details-change negative"}>
-                {isPublicProvider && !selectedSnapshot ? "—" : formatPercent(liveInstrument.changePercent) + " today"}
+                {isPublicProvider && !selectedSnapshot && !matchingStreamQuote ? "—" : formatPercent(liveInstrument.changePercent) + " today"}
               </span>
               <div className="instrument-detail-grid">
                 <div><span>24h Volume</span><strong>{liveInstrument.volume24h > 0 ? formatCurrency(liveInstrument.volume24h, { currency: liveInstrument.volumeCurrency, maximumFractionDigits: 0 }) : "—"}</strong></div>
@@ -116,7 +124,9 @@ export function MarketWatchlist() {
               </div>
               {isPublicProvider ? (
                 <span className="watchlist-data-source-note">
-                  {selectedSnapshot
+                  {matchingStreamQuote
+                    ? `Live broker stream · Quote ${liveInstrument.quoteCurrency}`
+                    : selectedSnapshot
                     ? `Public ${liveInstrument.productType} data · Quote ${liveInstrument.quoteCurrency} · Volume ${liveInstrument.volumeCurrency}`
                     : `Awaiting ${selectedProvider.displayName} · No live snapshot for this instrument`}
                 </span>

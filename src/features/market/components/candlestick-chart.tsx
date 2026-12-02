@@ -17,6 +17,7 @@ export type ChartMode = "candles" | "line";
 
 interface CandlestickChartProps {
   candles: Candle[];
+  liveCandle?: Candle | null;
   symbol: string;
   mode?: ChartMode;
   showSma?: boolean;
@@ -37,6 +38,7 @@ function calculateSma(candles: readonly Candle[], period: number) {
 
 export function CandlestickChart({
   candles,
+  liveCandle = null,
   symbol,
   mode = "candles",
   showSma = false,
@@ -216,6 +218,30 @@ export function CandlestickChart({
       timeScale?.fitContent();
     }
   }, [candles, visibleBars]);
+
+  useEffect(() => {
+    if (!liveCandle || candles.length === 0) return;
+    const latestHistorical = candles[candles.length - 1];
+    if (!latestHistorical || liveCandle.time < latestHistorical.time) return;
+    candleSeriesRef.current?.update({
+      time: liveCandle.time as UTCTimestamp,
+      open: liveCandle.open,
+      high: liveCandle.high,
+      low: liveCandle.low,
+      close: liveCandle.close,
+    });
+    lineSeriesRef.current?.update({ time: liveCandle.time as UTCTimestamp, value: liveCandle.close });
+    volumeSeriesRef.current?.update({
+      time: liveCandle.time as UTCTimestamp,
+      value: liveCandle.volume,
+      color: liveCandle.close >= liveCandle.open
+        ? "rgba(8, 153, 129, 0.36)"
+        : "rgba(242, 54, 69, 0.36)",
+    });
+    const smaInput = [...candles.slice(-19), liveCandle];
+    const latestSma = calculateSma(smaInput, 20).at(-1);
+    if (latestSma) smaSeriesRef.current?.update(latestSma);
+  }, [candles, liveCandle]);
 
   useEffect(() => {
     candleSeriesRef.current?.applyOptions({ visible: mode === "candles" });
