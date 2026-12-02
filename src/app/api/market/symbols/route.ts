@@ -16,7 +16,7 @@ export interface DiscoveredMarketSymbol {
   feedAvailable: boolean;
   category: "Crypto" | "Equity" | "Forex";
   marketRegion?: string;
-  feedLabel: "LIVE" | "EOD" | "CATALOG";
+  feedLabel: "LIVE" | "EOD" | "PERIODIC" | "CATALOG";
 }
 
 interface ProviderDirectory {
@@ -88,7 +88,7 @@ function createResult(
     productType,
     status: "trading",
     feedAvailable,
-    feedLabel: feedAvailable ? (providerId === "alpha-vantage" ? "EOD" : "LIVE") : "CATALOG",
+    feedLabel: feedAvailable ? (providerId === "alpha-vantage" ? (productType === "forex" ? "PERIODIC" : "EOD") : "LIVE") : "CATALOG",
     category: productType === "forex" ? "Forex" : productType === "equity" || productType === "etf" ? "Equity" : "Crypto",
     ...(marketRegion ? { marketRegion } : {}),
   };

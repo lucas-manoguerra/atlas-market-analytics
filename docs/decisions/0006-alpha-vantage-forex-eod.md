@@ -11,7 +11,7 @@ Atlas already uses Alpha Vantage for personal-use EOD equities and ETFs. Alpha V
 - Query FX endpoints only after an explicit `ALPHA-VANTAGE:` provider prefix; a six-letter pair is split into its base and quote currencies.
 - Support daily and weekly candles only. No intraday FX feed is enabled.
 - Normalize absent FX volume to zero; do not fabricate volume, bid/ask, or a tick quote.
-- Mark the feed as EOD in Atlas, not realtime, even though the upstream documentation describes the current daily/weekly bar as updated during its period.
+- Mark the feed as PERIODIC in Atlas, distinct from both tick-level LIVE and equity/ETF EOD. The upstream documentation describes the current daily/weekly bar as updated during its period.
 - Reuse the existing server-side API key and explicit personal/non-commercial usage gate. No redistribution or commercial display is enabled.
 
 ## Consequences

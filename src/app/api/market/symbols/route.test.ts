@@ -222,7 +222,7 @@ describe("market symbol directory", () => {
     expect(response.status).toBe(200);
     expect(payload.results).toEqual([expect.objectContaining({
       providerId: "alpha-vantage", ticker: "EURUSD", baseAsset: "EUR", quoteAsset: "USD",
-      productType: "forex", feedLabel: "EOD", feedAvailable: true,
+      productType: "forex", feedLabel: "PERIODIC", feedAvailable: true,
     })]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
