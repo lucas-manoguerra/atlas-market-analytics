@@ -55,6 +55,14 @@ export const MARKET_SYMBOL_SEARCH_PROVIDERS: readonly MarketSymbolSearchProvider
     supportedSymbols: ["BTCUSD", "ETHUSD", "SOLUSD"],
     tickerForSymbol: (symbol) => `${symbol.replace("USD", "")}-USDT-SWAP`,
   },
+  {
+    id: "bingx-swap",
+    displayName: "BingX",
+    exchangeCode: "BINGX",
+    productType: "perpetual",
+    supportedSymbols: ["BTCUSD", "ETHUSD", "SOLUSD"],
+    tickerForSymbol: (symbol) => `${symbol.replace("USD", "")}USDT.P`,
+  },
 ];
 
 export const MARKET_DATA_PROVIDER_OPTIONS = [
@@ -62,6 +70,7 @@ export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "binance-usdm-futures", displayName: "Binance USDⓈ-M Perpetual", marketType: "perpetual" },
   { id: "bybit-linear", displayName: "Bybit Linear Perpetual", marketType: "perpetual" },
   { id: "okx-swap", displayName: "OKX Perpetual Swap", marketType: "perpetual" },
+  { id: "bingx-swap", displayName: "BingX USDT-M Perpetual", marketType: "perpetual" },
   { id: "twelve-data", displayName: "Twelve Data · Equities, ETFs & Commodities", marketType: "multi-asset" },
   { id: "alpha-vantage", displayName: "Alpha Vantage · EOD Equities, ETFs & Forex", marketType: "multi-asset", supportedTimeframes: ["1D", "1W"] },
   { id: "capital-com", displayName: "Capital.com · CFDs", marketType: "cfds" },
