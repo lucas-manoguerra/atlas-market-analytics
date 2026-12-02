@@ -56,6 +56,11 @@ const PRODUCT_TYPE_LABELS: Record<MarketProductType, string> = {
   etf: "ETF",
   cfd: "CFD",
   forex: "FX",
+  index: "Index",
+  commodity: "Commodity",
+  "mutual-fund": "Mutual fund",
+  "fixed-income": "Fixed income",
+  other: "Other",
 };
 
 const TOOL_LABELS: Record<DrawingTool, string> = {

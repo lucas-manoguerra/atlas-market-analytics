@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCapitalComCredentials, searchCapitalComMarkets } from "@/features/market/infrastructure/capital-com-client";
 import { getOandaV20Credentials, searchOandaCfdInstruments } from "@/features/market/infrastructure/oanda-v20-client";
 
-type ProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "forex" | "cfd";
+type ProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "forex" | "cfd" | "index" | "commodity" | "mutual-fund" | "fixed-income" | "other";
 
 export interface DiscoveredMarketSymbol {
   id: string;
@@ -16,7 +16,7 @@ export interface DiscoveredMarketSymbol {
   productType: ProductType;
   status: "trading";
   feedAvailable: boolean;
-  category: "Crypto" | "Equity" | "Forex" | "CFD";
+  category: "Crypto" | "Equity" | "Forex" | "CFD" | "Index" | "Commodity" | "Fund" | "Fixed Income" | "Other";
   marketRegion?: string;
   feedLabel: "LIVE" | "EOD" | "PERIODIC" | "DELAYED" | "CATALOG";
 }
@@ -95,7 +95,14 @@ function createResult(
     status: "trading",
     feedAvailable,
     feedLabel: feedAvailable ? (providerId === "alpha-vantage" ? (productType === "forex" ? "PERIODIC" : "EOD") : "LIVE") : "CATALOG",
-    category: productType === "cfd" ? "CFD" : productType === "forex" ? "Forex" : productType === "equity" || productType === "etf" ? "Equity" : "Crypto",
+    category: productType === "cfd" ? "CFD"
+      : productType === "forex" ? "Forex"
+        : productType === "equity" || productType === "etf" ? "Equity"
+          : productType === "index" ? "Index"
+            : productType === "commodity" ? "Commodity"
+              : productType === "mutual-fund" ? "Fund"
+                : productType === "fixed-income" ? "Fixed Income"
+                  : productType === "other" ? "Other" : "Crypto",
     ...(marketRegion ? { marketRegion } : {}),
   };
 }
@@ -224,11 +231,23 @@ async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
     const normalizedType = instrumentType.toLowerCase();
     const productType: ProductType = normalizedType === "etf" || normalizedType.includes("exchange-traded fund")
       ? "etf"
-      : normalizedType.includes("stock") || normalizedType.includes("share") || normalizedType.includes("depositary receipt") || normalizedType.includes("reit")
-        ? "equity"
-        : "option";
-    if (productType !== "equity" && productType !== "etf") return [];
-    const result = createResult("twelve-data", exchange, symbol, symbol, currency, productType, name);
+      : normalizedType === "index"
+        ? "index"
+        : ["agricultural product", "energy resource", "industrial metal", "livestock", "precious metal"].includes(normalizedType)
+          ? "commodity"
+          : ["mutual fund", "closed-end fund", "bond fund"].includes(normalizedType)
+            ? "mutual-fund"
+            : ["bond", "exchange-traded note"].includes(normalizedType)
+              ? "fixed-income"
+              : ["common stock", "american depositary receipt", "depositary receipt", "global depositary receipt", "preferred stock", "reit"].includes(normalizedType)
+                ? "equity"
+                : normalizedType === "physical currency"
+                  ? "forex"
+                  : normalizedType === "digital currency"
+                    ? "spot"
+                    : "other";
+    const country = text(item.country) ?? undefined;
+    const result = createResult("twelve-data", exchange, symbol, symbol, currency, productType, name, country);
     return [{ ...result, exchange, ticker: symbol }];
   });
 }
