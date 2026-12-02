@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isMarketSymbol, isTimeframe } from "@/features/market/domain/market.types";
 import { getMarketDataProvider } from "@/features/market/infrastructure/provider-registry";
+import { MarketDataProviderApiError } from "@/features/market/infrastructure/public-market-data-utils";
 
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
@@ -18,18 +19,37 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   try {
     const provider = getMarketDataProvider(providerId);
+
+    if (!provider.supportedSymbols.includes(symbolParam)) {
+      return NextResponse.json(
+        { error: `${provider.displayName} does not support ${symbolParam}` },
+        { status: 422 },
+      );
+    }
+
     const snapshot = await provider.getSnapshot({
       symbol: symbolParam,
       timeframe: timeframeParam,
     });
 
-    return NextResponse.json(snapshot, {
+    return NextResponse.json({ ...snapshot, providerId: provider.id }, {
       headers: {
         "Cache-Control": "no-store, max-age=0",
         "X-Market-Data-Provider": provider.id,
       },
     });
   } catch (error: unknown) {
+    if (error instanceof MarketDataProviderApiError) {
+      const status = error.upstreamStatus === 429 || error.upstreamStatus === 418
+        ? 503
+        : error.upstreamStatus === 422
+          ? 422
+          : 502;
+      const headers = error.retryAfter ? { "Retry-After": error.retryAfter } : undefined;
+
+      return NextResponse.json({ error: error.message }, { status, headers });
+    }
+
     const message = error instanceof Error ? error.message : "Unknown market data provider error";
     const status = error instanceof Error && "code" in error ? 400 : 502;
 

@@ -13,6 +13,7 @@ describe("GET /api/market", () => {
     expect(payload).toMatchObject({
       symbol: "BTCUSD",
       ticker: "BTCUSD",
+      quoteCurrency: "USD",
       candles: expect.any(Array),
     });
   });
@@ -45,6 +46,16 @@ describe("GET /api/market", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({
       error: 'Market-data provider "not-connected" is not registered',
+    });
+  });
+
+  it("rejects symbols outside the selected provider coverage", async () => {
+    const request = new Request("http://localhost/api/market?symbol=AAPL&provider=binance-spot");
+    const response = await GET(request);
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toEqual({
+      error: "Binance Spot does not support AAPL",
     });
   });
 });

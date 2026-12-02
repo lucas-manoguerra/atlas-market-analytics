@@ -1,0 +1,269 @@
+import { NextResponse } from "next/server";
+
+type ProductType = "spot" | "perpetual" | "future" | "option";
+
+export interface DiscoveredMarketSymbol {
+  id: string;
+  providerId: string;
+  exchange: string;
+  ticker: string;
+  providerSymbol: string;
+  name: string;
+  baseAsset: string;
+  quoteAsset: string;
+  productType: ProductType;
+  status: "trading";
+  feedAvailable: boolean;
+}
+
+interface ProviderDirectory {
+  providerId: string;
+  exchange: string;
+  load: () => Promise<DiscoveredMarketSymbol[]>;
+}
+
+const ACTIVE_CANONICAL_ASSETS = new Set(["BTC", "ETH", "SOL"]);
+const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-linear", "okx-swap"]);
+const BINANCE_QUOTES = [
+  "USDT", "USDC", "FDUSD", "TUSD", "USDP", "BUSD", "USD", "EUR", "TRY", "BRL",
+  "BTC", "ETH", "BNB", "FDUSD", "DAI", "AUD", "GBP", "JPY", "RUB", "BIDR",
+  "IDRT", "UAH", "NGN", "ZAR", "PLN", "RON", "ARS", "MXN",
+].sort((left, right) => right.length - left.length);
+
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => {
+        const parsed = record(item);
+        return parsed ? [parsed] : [];
+      })
+    : [];
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function createResult(
+  providerId: string,
+  exchange: string,
+  providerSymbol: string,
+  baseAsset: string,
+  quoteAsset: string,
+  productType: ProductType,
+  name?: string,
+): DiscoveredMarketSymbol {
+  const ticker = providerId === "okx-swap"
+    ? providerSymbol
+    : providerId === "bingx-swap"
+      ? `${providerSymbol.replaceAll("-", "")}.P`
+      : productType === "perpetual"
+        ? `${providerSymbol}.P`
+        : providerSymbol;
+  return {
+    id: `${providerId}:${providerSymbol}`,
+    providerId,
+    exchange,
+    ticker,
+    providerSymbol,
+    name: name ?? `${baseAsset} / ${quoteAsset}`,
+    baseAsset,
+    quoteAsset,
+    productType,
+    status: "trading",
+    feedAvailable: ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" &&
+      LIVE_FEED_PROVIDERS.has(providerId),
+  };
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    cache: "force-cache",
+    next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`Provider directory returned HTTP ${response.status}`);
+  return response.json() as Promise<unknown>;
+}
+
+function parseBinanceTickerSymbols(payload: unknown, providerId: string, productType: "spot" | "perpetual"): DiscoveredMarketSymbol[] {
+  return records(payload).flatMap((item) => {
+    const symbol = text(item.symbol);
+    if (!symbol) return [];
+    const quote = BINANCE_QUOTES.find((candidate) => symbol.endsWith(candidate));
+    if (!quote || symbol.length <= quote.length) return [];
+    const base = symbol.slice(0, -quote.length);
+    return [createResult(providerId, "BINANCE", symbol, base, quote, productType)];
+  });
+}
+
+async function loadBinanceSpot(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = await fetchJson("https://data-api.binance.vision/api/v3/ticker/price");
+  return parseBinanceTickerSymbols(payload, "binance-spot", "spot");
+}
+
+async function loadBinanceFutures(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson("https://fapi.binance.com/fapi/v1/exchangeInfo"));
+  return records(payload?.symbols).flatMap((item) => {
+    const symbol = text(item.symbol);
+    const base = text(item.baseAsset);
+    const quote = text(item.quoteAsset);
+    if (!symbol || !base || !quote || item.status !== "TRADING" || item.contractType !== "PERPETUAL") return [];
+    return [createResult("binance-usdm-futures", "BINANCE", symbol, base, quote, "perpetual")];
+  });
+}
+
+async function loadBybitLinear(): Promise<DiscoveredMarketSymbol[]> {
+  const instruments: DiscoveredMarketSymbol[] = [];
+  let cursor = "";
+  for (let page = 0; page < 20; page += 1) {
+    const params = new URLSearchParams({ category: "linear", limit: "1000" });
+    if (cursor) params.set("cursor", cursor);
+    const payload = record(await fetchJson(`https://api.bybit.com/v5/market/instruments-info?${params.toString()}`));
+    if (payload?.retCode !== 0) throw new Error("Bybit returned an unsuccessful instrument directory response");
+    const result = record(payload.result);
+    for (const item of records(result?.list)) {
+      const symbol = text(item.symbol);
+      const base = text(item.baseCoin);
+      const quote = text(item.quoteCoin);
+      if (!symbol || !base || !quote || item.status !== "Trading") continue;
+      const contractType = text(item.contractType);
+      if (contractType && !contractType.toLowerCase().includes("perpetual")) continue;
+      instruments.push(createResult("bybit-linear", "BYBIT", symbol, base, quote, "perpetual"));
+    }
+    const next = text(result?.nextPageCursor);
+    if (!next || next === cursor) break;
+    cursor = next;
+  }
+  return instruments;
+}
+
+async function loadBybitSpot(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson("https://api.bybit.com/v5/market/instruments-info?category=spot&limit=1000"));
+  if (payload?.retCode !== 0) throw new Error("Bybit returned an unsuccessful Spot instrument directory response");
+  const result = record(payload.result);
+  return records(result?.list).flatMap((item) => {
+    const symbol = text(item.symbol);
+    const base = text(item.baseCoin);
+    const quote = text(item.quoteCoin);
+    if (!symbol || !base || !quote || item.status !== "Trading") return [];
+    return [createResult("bybit-spot", "BYBIT", symbol, base, quote, "spot")];
+  });
+}
+
+async function loadOkx(instType: "SPOT" | "SWAP"): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson(`https://www.okx.com/api/v5/public/instruments?instType=${instType}`));
+  if (payload?.code !== "0") throw new Error("OKX returned an unsuccessful instrument directory response");
+  return records(payload.data).flatMap((item) => {
+    const symbol = text(item.instId);
+    if (!symbol || item.state !== "live") return [];
+    const parts = symbol.split("-");
+    const base = text(item.baseCcy) ?? text(item.ctValCcy) ?? parts[0] ?? null;
+    const quote = text(item.quoteCcy) ?? parts[1] ?? null;
+    if (!base || !quote) return [];
+    return [createResult(
+      instType === "SPOT" ? "okx-spot" : "okx-swap",
+      "OKX",
+      symbol,
+      base,
+      quote,
+      instType === "SPOT" ? "spot" : "perpetual",
+    )];
+  });
+}
+
+async function loadBingx(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson("https://open-api.bingx.com/openApi/swap/v2/quote/contracts"));
+  if (payload?.code !== 0) throw new Error("BingX returned an unsuccessful contract directory response");
+  return records(payload.data).flatMap((item) => {
+    const symbol = text(item.symbol);
+    const base = text(item.asset);
+    const quote = text(item.currency);
+    if (!symbol || !base || !quote || item.status !== 1) return [];
+    return [createResult("bingx-swap", "BINGX", symbol, base, quote, "perpetual")];
+  });
+}
+
+const PROVIDER_DIRECTORIES: readonly ProviderDirectory[] = [
+  { providerId: "binance-spot", exchange: "BINANCE", load: loadBinanceSpot },
+  { providerId: "binance-usdm-futures", exchange: "BINANCE", load: loadBinanceFutures },
+  { providerId: "bybit-linear", exchange: "BYBIT", load: loadBybitLinear },
+  { providerId: "bybit-spot", exchange: "BYBIT", load: loadBybitSpot },
+  { providerId: "okx-spot", exchange: "OKX", load: () => loadOkx("SPOT") },
+  { providerId: "okx-swap", exchange: "OKX", load: () => loadOkx("SWAP") },
+  { providerId: "bingx-swap", exchange: "BINGX", load: loadBingx },
+];
+
+export function parseSymbolSearchQuery(query: string): { exchange: string | null; term: string } {
+  const normalized = query.trim().toUpperCase();
+  const separator = normalized.indexOf(":");
+  if (separator < 0) return { exchange: null, term: normalized };
+  return {
+    exchange: normalized.slice(0, separator).trim() || null,
+    term: normalized.slice(separator + 1).trim(),
+  };
+}
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const url = new URL(request.url);
+  const { exchange, term } = parseSymbolSearchQuery(url.searchParams.get("q") ?? "");
+  if (term.length < 1 && !exchange) {
+    return NextResponse.json({ error: "Enter a symbol or exchange prefix to search" }, { status: 400 });
+  }
+
+  const requestedProvider = url.searchParams.get("provider");
+  const directories = PROVIDER_DIRECTORIES.filter((provider) =>
+    (!requestedProvider || provider.providerId === requestedProvider) &&
+    (!exchange || provider.exchange.includes(exchange) || provider.providerId.toUpperCase().includes(exchange)),
+  );
+  if (directories.length === 0) {
+    return NextResponse.json({ results: [], unavailableProviders: [] });
+  }
+
+  const settled = await Promise.allSettled(directories.map((provider) => provider.load()));
+  const results: DiscoveredMarketSymbol[] = [];
+  const unavailableProviders: string[] = [];
+  settled.forEach((result, index) => {
+    const provider = directories[index];
+    if (!provider) return;
+    if (result.status === "rejected") {
+      unavailableProviders.push(provider.providerId);
+      return;
+    }
+    for (const instrument of result.value) {
+      const searchable = `${instrument.ticker} ${instrument.providerSymbol} ${instrument.name} ${instrument.baseAsset} ${instrument.quoteAsset}`.toUpperCase();
+      if (!term || searchable.includes(term)) results.push(instrument);
+    }
+  });
+
+  const sorted = results.sort((left, right) =>
+    Number(right.feedAvailable) - Number(left.feedAvailable) ||
+    left.exchange.localeCompare(right.exchange) ||
+    left.ticker.localeCompare(right.ticker),
+  );
+
+  if (results.length === 0 && unavailableProviders.length === directories.length) {
+    return NextResponse.json(
+      { error: "All selected provider symbol directories are temporarily unavailable", unavailableProviders },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const requestedOffset = Number(url.searchParams.get("offset") ?? "0");
+  const offset = Number.isFinite(requestedOffset) ? Math.max(0, Math.floor(requestedOffset)) : 0;
+  const pageSize = 100;
+  const page = sorted.slice(offset, offset + pageSize);
+  const nextOffset = offset + page.length < sorted.length ? offset + page.length : null;
+
+  return NextResponse.json(
+    { results: page, totalMatches: sorted.length, nextOffset, unavailableProviders },
+    { headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=300" } },
+  );
+}

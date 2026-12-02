@@ -62,5 +62,5 @@ export function createMarketSnapshot(symbol: MarketSymbol, timeframe: Timeframe,
   const instrument = MARKET_CATALOG.find((item) => item.symbol === symbol);
   if (!instrument) throw new Error(`Unsupported market symbol: ${symbol}`);
 
-  return { ...instrument, candles: createMockCandles(symbol, timeframe, now) };
+  return { ...instrument, providerId: "mock", candles: createMockCandles(symbol, timeframe, now) };
 }

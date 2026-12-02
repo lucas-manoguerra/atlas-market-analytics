@@ -1,16 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
   getMarketDataProvider,
+  marketDataProviders,
   registerMarketDataProvider,
 } from "../provider-registry";
 import { ProviderRegistryError, type MarketDataProvider } from "../../domain/market-data-provider";
 
 describe("market data provider registry", () => {
-  it("registers the demo adapter as the initial provider", () => {
-    const provider = getMarketDataProvider("mock");
+  it("registers the demo and Binance Spot adapters", () => {
+    const demoProvider = getMarketDataProvider("mock");
+    const binanceProvider = getMarketDataProvider("binance-spot");
 
-    expect(provider.displayName).toBe("Atlas Mock Feed");
-    expect(provider.capabilities).toContain("historical");
+    expect(demoProvider.displayName).toBe("Atlas Demo");
+    expect(demoProvider.capabilities).toContain("historical");
+    expect(binanceProvider.displayName).toBe("Binance Spot");
+    expect(binanceProvider.supportedSymbols).toEqual(["BTCUSD", "ETHUSD", "SOLUSD"]);
+  });
+
+  it("lists only adapters registered in the application", () => {
+    expect(marketDataProviders.list().map((provider) => provider.id)).toEqual([
+      "mock",
+      "binance-spot",
+      "binance-usdm-futures",
+      "bybit-linear",
+      "okx-swap",
+    ]);
+    expect(marketDataProviders.get("binance-usdm-futures").productTypes).toContain("perpetual");
+    expect(marketDataProviders.get("bybit-linear").productTypes).toContain("perpetual");
+    expect(marketDataProviders.get("okx-swap").productTypes).toContain("perpetual");
   });
 
   it("rejects unknown provider identifiers", () => {
@@ -38,5 +55,6 @@ describe("market data provider registry", () => {
 
   it("keeps the provider registry stable after a rejected registration", () => {
     expect(getMarketDataProvider("mock").id).toBe("mock");
+    expect(getMarketDataProvider("binance-spot").id).toBe("binance-spot");
   });
 });

@@ -27,30 +27,42 @@ Domain modules must not depend on React, Next.js, SWR, browser APIs or infrastru
 | `/` | Trading workspace and chart experience |
 | `/providers` | Provider discovery and comparison |
 | `/api/market` | Server-side market snapshot endpoint |
+| `/api/market/symbols` | Cached public symbol directory search and pagination |
 
 ## Market data flow
 
-1. The trading workspace stores the selected symbol and timeframe in Zustand.
-2. The SWR hook requests `/api/market` with the active symbol/timeframe.
+1. The trading workspace stores the selected symbol, timeframe and provider in Zustand.
+2. The SWR hook requests `/api/market` with the active symbol/timeframe/provider.
 3. The route validates query parameters before resolving a provider.
 4. The server-side provider registry returns a registered adapter by identifier.
 5. The adapter returns the application market snapshot contract.
 6. Lightweight Charts renders normalized candles in the browser.
 
-The endpoint accepts a `provider` identifier. Unknown identifiers are rejected instead of being silently treated as connected vendors.
+The current live adapters cover BTC, ETH and SOL USDT markets on Binance Spot, Binance USDⓈ-M perpetuals, Bybit Linear perpetuals and OKX swaps. Only the selected instrument is polled live; non-selected watchlist rows continue to use Atlas Demo until multi-symbol subscriptions are implemented. Live WebSocket streaming is a separate integration.
+
+## Dynamic symbol discovery
+
+1. Search Symbol uppercases the query and sends it to `/api/market/symbols`.
+2. The route parses an optional `EXCHANGE:SYMBOL` prefix.
+3. Public provider directories are loaded server-side and cached for one hour.
+4. The route normalizes provider-native instrument identifiers and product types, filters by query, and returns up to 100 results with an offset for pagination.
+5. The UI distinguishes live-adapter coverage from catalogue-only discovery. Only exact supported USDT BTC/ETH/SOL instruments are selectable as live chart feeds in this iteration.
+
+Directory sources currently include Binance Spot and USDⓈ-M, Bybit Spot and Linear, OKX Spot and Swap, and BingX Swap. Provider directory failure is isolated: successful sources can still return results while unavailable providers are identified separately. Search results do not imply execution support, private account access or data redistribution rights.
 
 ## Discovery catalogue vs. live integrations
 
 These are separate bounded contexts:
 
 - **Provider discovery** stores third-party directory metadata: name, category, official website, declared capabilities, pricing notes and documentation references.
+- **Symbol discovery** retrieves public instrument metadata from supported exchanges for search and filtering.
 - **Market data infrastructure** stores only adapters implemented and registered in Atlas.
 
-A directory entry is not a working integration, an endorsement, a security review, an uptime guarantee or permission to redistribute market data. Vendor pricing, rate limits, exchange coverage, latency, licensing and entitlements must be checked against current official documentation.
+A directory entry or discovered symbol is not a working integration, an endorsement, a security review, an uptime guarantee or permission to redistribute market data. Vendor pricing, rate limits, exchange coverage, latency, licensing and entitlements must be checked against current official documentation.
 
 ## Provider adapter contract
 
-`features/market/domain/market-data-provider.ts` defines the application-facing contract. A production adapter must own vendor-specific authentication, symbol mapping, request/response translation, validation, rate limits, retry policy, reconnect behaviour and provider error mapping.
+`features/market/domain/market-data-provider.ts` defines the application-facing contract. A production adapter must own vendor-specific authentication where required, symbol mapping, request/response translation, validation, rate limits, retry/back-off policy, reconnect behaviour and provider error mapping. The active adapters currently support BTCUSD, ETHUSD and SOLUSD aliases mapped to exchange-native USDT markets.
 
 Credentials belong in server-side environment variables or a dedicated secret manager. Never place credentials in client components, public environment variables or the discovery JSON.
 
@@ -62,6 +74,8 @@ The chart component creates one Lightweight Charts instance per mounted componen
 
 - Domain: schema guards, candle invariants, formatting and registry rules.
 - API: valid requests, invalid parameters and unregistered provider identifiers.
+- Provider adapters: payload normalization, OHLCV invariants, rate-limit errors, timeout handling and symbol mappings.
+- Symbol discovery: provider response normalization, partial provider failures, exchange-prefix matching and result pagination.
 - UI: symbol search, watchlist interactions, provider filtering and shortlist.
 - Accessibility: automated WCAG 2.1 A/AA checks for accessibility-sensitive surfaces.
 - Delivery: lint, TypeScript, tests, production build and dependency peer checks run in CI.

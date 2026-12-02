@@ -46,12 +46,12 @@
   "description": "A modular trading workstation for multi-provider market data analysis, charts and research.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/laralopezdeveloper002-bot/atlas-market-analytics.git"
+    "url": "https://github.com/lucas-manoguerra/atlas-market-analytics.git"
   },
   "bugs": {
-    "url": "https://github.com/laralopezdeveloper002-bot/atlas-market-analytics/issues"
+    "url": "https://github.com/lucas-manoguerra/atlas-market-analytics/issues"
   },
-  "homepage": "https://github.com/laralopezdeveloper002-bot/atlas-market-analytics",
+  "homepage": "https://github.com/lucas-manoguerra/atlas-market-analytics",
   "engines": {
     "node": ">=22.12.0"
   }

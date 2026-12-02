@@ -1,24 +1,63 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SymbolSearchDialog } from "./symbol-search-dialog";
 import { useDashboardStore } from "@/store/dashboard-store";
 
+const directoryResults = [
+  { id: "binance-spot:BTCUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "BTCUSDT", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "spot", feedAvailable: true },
+  { id: "binance-usdm-futures:BTCUSDT", providerId: "binance-usdm-futures", exchange: "BINANCE", ticker: "BTCUSDT.P", providerSymbol: "BTCUSDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true },
+  { id: "bingx-swap:BTC-USDT", providerId: "bingx-swap", exchange: "BINGX", ticker: "BTCUSDT.P", providerSymbol: "BTC-USDT", name: "BTC / USDT", baseAsset: "BTC", quoteAsset: "USDT", productType: "perpetual", feedAvailable: false },
+  { id: "binance-spot:ETHUSDT", providerId: "binance-spot", exchange: "BINANCE", ticker: "ETHUSDT", providerSymbol: "ETHUSDT", name: "ETH / USDT", baseAsset: "ETH", quoteAsset: "USDT", productType: "spot", feedAvailable: true },
+];
+
 describe("SymbolSearchDialog", () => {
   beforeEach(() => {
-    useDashboardStore.setState({ selectedSymbol: "BTCUSD", timeframe: "1D" });
+    useDashboardStore.setState({ selectedSymbol: "BTCUSD", timeframe: "1D", providerId: "binance-spot" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: directoryResults,
+      unavailableProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
   });
 
-  it("filters symbols and updates the global selection", async () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads public directory results and selects a connected provider instrument", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<SymbolSearchDialog onClose={onClose} />);
 
-    await user.type(screen.getByRole("textbox", { name: "Search by symbol or company" }), "ETH");
-    await user.click(screen.getByRole("button", { name: /ETHUSD/ }));
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+    await user.click(screen.getByRole("option", { name: /ETHUSDT.*BINANCE.*LIVE/ }));
 
     expect(useDashboardStore.getState().selectedSymbol).toBe("ETHUSD");
+    expect(useDashboardStore.getState().providerId).toBe("binance-spot");
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("uppercases input and filters exchange:ticker perpetual symbols", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+
+    const input = screen.getByRole("textbox", { name: "Search symbol or exchange" });
+    await user.clear(input);
+    await user.type(input, "binance:btcusdt.p");
+
+    expect(input).toHaveValue("BINANCE:BTCUSDT.P");
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+    await user.click(screen.getByRole("option", { name: /BTCUSDT\.P.*BINANCE.*LIVE/ }));
+
+    expect(useDashboardStore.getState().selectedSymbol).toBe("BTCUSD");
+    expect(useDashboardStore.getState().providerId).toBe("binance-usdm-futures");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("shows discovered-only symbols without pretending the chart feed is connected", async () => {
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByRole("option", { name: /BINGX.*CATALOG/ })).toBeDisabled());
+    expect(screen.getByText("BINGX")).toBeInTheDocument();
   });
 
   it("closes with Escape", async () => {
@@ -27,7 +66,31 @@ describe("SymbolSearchDialog", () => {
     render(<SymbolSearchDialog onClose={onClose} />);
 
     await user.keyboard("{Escape}");
-
     expect(onClose).toHaveBeenCalledOnce();
   });
+  it("loads the next page of directory results on demand", async () => {
+    const nextPage = directoryResults.map((result, index) => ({
+      ...result,
+      id: `next-${index}`,
+      ticker: `NEXT${index}USDT`,
+    }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      return new Response(JSON.stringify(url.includes("offset=100")
+        ? { results: nextPage, nextOffset: null, unavailableProviders: [] }
+        : { results: directoryResults, nextOffset: 100, unavailableProviders: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+    await user.click(screen.getByRole("button", { name: "Load more symbols" }));
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(8));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("offset=100"), expect.any(Object));
+  });
+
 });
