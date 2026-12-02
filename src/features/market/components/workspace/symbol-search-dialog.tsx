@@ -21,9 +21,9 @@ interface SymbolSearchResult {
   quoteAsset: string;
   productType: MarketProductType;
   feedAvailable: boolean;
-  category: "Crypto" | "Equity" | "Forex";
+  category: "Crypto" | "Equity" | "Forex" | "CFD";
   marketRegion?: string;
-  feedLabel?: "LIVE" | "EOD" | "CATALOG";
+  feedLabel?: "LIVE" | "EOD" | "PERIODIC" | "DELAYED" | "CATALOG";
 }
 
 const PRODUCT_LABELS: Record<MarketProductType, string> = {
@@ -157,7 +157,8 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
       (category === "FUTURES" && ["perpetual", "future"].includes(result.productType)) ||
       (category === "CRYPTO" && result.category === "Crypto") ||
       (category === "STOCKS" && result.productType === "equity") ||
-      (category === "ETFS" && result.productType === "etf");
+      (category === "ETFS" && result.productType === "etf") ||
+      (category === "CFDS" && result.productType === "cfd");
     return categoryMatches;
   });
 
@@ -173,7 +174,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [filteredResults, onClose, selectResult]);
 
-  const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO", "STOCKS", "ETFS"];
+  const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO", "STOCKS", "ETFS", "CFDS"];
 
   return (
     <div className="symbol-dialog-backdrop" onMouseDown={(event) => {
@@ -207,12 +208,12 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
               className={category === item ? "active" : ""}
               onClick={() => setCategory(item)}
             >
-              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : "ETFs"}
+              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : item === "ETFS" ? "ETFs" : "CFDs"}
             </button>
           ))}
         </nav>
         <div className="symbol-dialog-section-label">
-          SYMBOLS · {filteredResults.length}{loading ? " · UPDATING" : ""} · PUBLIC EXCHANGES
+          SYMBOLS · {filteredResults.length}{loading ? " · UPDATING" : ""} · PROVIDER DIRECTORIES
         </div>
         <div className="symbol-dialog-results" role="listbox" aria-label="Symbol search results">
           {filteredResults.map((result) => {
@@ -227,7 +228,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                 key={result.id}
                 onClick={() => selectResult(result)}
                 disabled={!canSelect}
-                title={result.feedLabel === "EOD" ? "Load end-of-day market data" : canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
+                title={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "Load periodic market data" : result.feedLabel === "DELAYED" ? "Load delayed market data" : canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
               >
                 <span className="symbol-result-icon crypto" aria-hidden="true">{result.baseAsset.slice(0, 1)}</span>
                 <span className="symbol-result-name">
@@ -235,7 +236,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                   <small>{result.name} · {PRODUCT_LABELS[result.productType]}</small>
                 </span>
                 <span className="symbol-result-market">{result.exchange || result.marketRegion || result.providerId.toUpperCase()}</span>
-                <span className={result.feedLabel === "EOD" ? "symbol-result-exchange eod" : canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
+                <span className={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "symbol-result-exchange eod" : result.feedLabel === "DELAYED" ? "symbol-result-exchange delayed" : canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
                   {result.feedLabel ?? (canSelect ? "LIVE" : "CATALOG")}
                 </span>
               </button>

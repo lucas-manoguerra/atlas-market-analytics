@@ -110,7 +110,8 @@ export function TradingWorkspace() {
   }, []);
 
   const marketSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
-    (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion)
+    (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
+    (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
     ? data : undefined;
   const positive = (marketSnapshot?.changePercent ?? instrument.changePercent) >= 0;
   const activePrice = marketSnapshot?.price ?? instrument.price;
@@ -120,6 +121,7 @@ export function TradingWorkspace() {
   const isCryptoAvailable = isBinanceSupportedSymbol(selectedSymbol);
   const isTwelveDataAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "twelve-data";
   const isAlphaVantageAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "alpha-vantage";
+  const isCapitalComAvailable = instrument.productType === "cfd" && providerId === "capital-com";
   const isMockAvailable = MARKET_SYMBOLS.some((symbol) => symbol === selectedSymbol);
   const selectedProvider = getMarketDataProviderOption(providerId);
   const selectedProviderOption = MARKET_DATA_PROVIDER_OPTIONS.find((option) => option.id === providerId);
@@ -211,7 +213,9 @@ export function TradingWorkspace() {
                     ? !isTwelveDataAvailable
                     : option.id === "alpha-vantage"
                       ? !isAlphaVantageAvailable
-                      : !isCryptoAvailable}>
+                      : option.id === "capital-com"
+                        ? !isCapitalComAvailable
+                        : !isCryptoAvailable}>
                   {option.displayName}
                 </option>
               ))}

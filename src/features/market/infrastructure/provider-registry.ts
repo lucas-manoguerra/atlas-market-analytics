@@ -9,6 +9,7 @@ import { mockMarketAdapter } from "./mock-market-adapter";
 import { okxSwapAdapter } from "./okx-swap-adapter";
 import { twelveDataAdapter } from "./twelve-data-adapter";
 import { alphaVantageAdapter } from "./alpha-vantage-adapter";
+import { capitalComAdapter } from "./capital-com-adapter";
 
 class MarketDataProviderRegistry {
   private readonly providers = new Map<string, MarketDataProvider>();
@@ -50,6 +51,7 @@ marketDataProviders.register(bybitLinearAdapter);
 marketDataProviders.register(okxSwapAdapter);
 marketDataProviders.register(twelveDataAdapter);
 marketDataProviders.register(alphaVantageAdapter);
+marketDataProviders.register(capitalComAdapter);
 
 export function registerMarketDataProvider(provider: MarketDataProvider): void {
   marketDataProviders.register(provider);
