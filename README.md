@@ -73,7 +73,7 @@ Current tests cover domain validation and candle invariants, Binance payload nor
 
 ## Market data notice
 
-The default crypto watchlist uses public Binance Spot market data for BTCUSDT, ETHUSDT and SOLUSDT; these prices are quoted in USDT, not USD. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Public endpoint access requires no API key, but vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
+When the selected instrument is BTC, ETH or SOL, Atlas requests its matching Binance Spot pair (BTCUSDT, ETHUSDT or SOLUSDT). Only the selected instrument is polled live in this iteration; other watchlist rows remain explicitly labelled Atlas Demo until a separate multi-symbol subscription task is implemented. Binance quotes are USDT, not USD. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Public endpoint access requires no API key, but vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
 
 ## Repository workflow
 

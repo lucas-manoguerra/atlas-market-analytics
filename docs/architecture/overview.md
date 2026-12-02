@@ -37,7 +37,7 @@ Domain modules must not depend on React, Next.js, SWR, browser APIs or infrastru
 5. The adapter returns the application market snapshot contract.
 6. Lightweight Charts renders normalized candles in the browser.
 
-The default BTC/ETH/SOL markets use the Binance Spot public REST adapter; the Atlas Demo adapter covers all current demo instruments. Binance prices are explicitly marked as USDT-quoted. The client refresh interval is 30 seconds; live WebSocket streaming is a separate future integration.
+When BTC, ETH or SOL is selected, the workspace uses the Binance Spot public REST adapter for that instrument only; non-selected watchlist rows continue to use Atlas Demo until multi-symbol subscriptions are implemented. Binance prices are explicitly marked as USDT-quoted. The selected instrument refresh interval is 30 seconds; live WebSocket streaming is a separate future integration.
 
 ## Discovery catalogue vs. live integrations
 
