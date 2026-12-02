@@ -3,6 +3,12 @@ import { render, screen } from "@testing-library/react";
 import { MarketWatchlist } from "./market-watchlist";
 import { useDashboardStore } from "@/store/dashboard-store";
 import { MARKET_CATALOG } from "@/features/market/domain/market.types";
+import type { MarketStreamQuote } from "@/features/market/domain/market-stream.types";
+
+type StreamState = { quote: MarketStreamQuote | null; status: "disabled" | "connecting" | "live" | "reconnecting" | "error"; error: string | null };
+
+const { useMarketStreamMock } = vi.hoisted(() => ({ useMarketStreamMock: vi.fn<() => StreamState>(() => ({ quote: null, status: "disabled", error: null })) }));
+vi.mock("@/features/market/hooks/use-market-stream", () => ({ useMarketStream: useMarketStreamMock }));
 
 vi.mock("@/features/market/hooks/use-market-data", () => ({
   useMarketData: () => ({
@@ -26,6 +32,7 @@ vi.mock("@/features/market/hooks/use-market-data", () => ({
 
 describe("MarketWatchlist live data labels", () => {
   beforeEach(() => {
+    useMarketStreamMock.mockReturnValue({ quote: null, status: "disabled", error: null });
     useDashboardStore.setState({
       selectedSymbol: "BTCUSD",
       selectedInstrument: MARKET_CATALOG[0],
@@ -55,4 +62,33 @@ describe("MarketWatchlist live data labels", () => {
     expect(screen.getByText("CONNECTING BINANCE SPOT")).toBeInTheDocument();
     expect(screen.getAllByText("ATLAS DEMO")).toHaveLength(5);
   });
+
+  it("renders the selected CFD quote from the live broker stream", () => {
+    const cfdInstrument = {
+      symbol: "AAPL_CFD", ticker: "AAPL_CFD", name: "Apple CFD", category: "CFD" as const,
+      productType: "cfd" as const, quoteCurrency: "USD", volumeCurrency: "USD",
+      price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+      exchange: "CAPITAL.COM", providerSymbol: "AAPL_CFD",
+    };
+    useDashboardStore.setState({
+      selectedSymbol: "AAPL_CFD",
+      selectedInstrument: cfdInstrument,
+      providerId: "capital-com",
+    });
+    useMarketStreamMock.mockReturnValue({
+      quote: {
+        providerId: "capital-com", symbol: "AAPL_CFD", bid: 202, ask: 204,
+        price: 203, timestamp: 1_796_169_600_000,
+      },
+      status: "live",
+      error: null,
+    });
+
+    render(<MarketWatchlist />);
+
+    expect(screen.getByText("LIVE STREAM")).toBeInTheDocument();
+    expect(screen.getByText("Live broker stream · Quote USD")).toBeInTheDocument();
+    expect(screen.queryByText("Awaiting Capital.com · No live snapshot for this instrument")).not.toBeInTheDocument();
+  });
+
 });

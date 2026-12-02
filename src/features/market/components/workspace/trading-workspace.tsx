@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -24,6 +24,8 @@ import { useDashboardStore } from "@/store/dashboard-store";
 import { MARKET_SYMBOLS, TIMEFRAMES, isBinanceSupportedSymbol, type MarketProductType } from "@/features/market/domain/market.types";
 import { MARKET_DATA_PROVIDER_OPTIONS, getMarketDataProviderOption, isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
 import { useMarketData } from "@/features/market/hooks/use-market-data";
+import { useMarketStream } from "@/features/market/hooks/use-market-stream";
+import { applyMarketStreamQuote } from "@/features/market/domain/market-stream.types";
 import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
 import { CandlestickChart, type ChartMode } from "@/features/market/components/candlestick-chart";
 import { BottomPanel } from "./bottom-panel";
@@ -78,6 +80,7 @@ export function TradingWorkspace() {
   const setTimeframe = useDashboardStore((state) => state.setTimeframe);
   const setProviderId = useDashboardStore((state) => state.setProviderId);
   const { data, error, isLoading } = useMarketData();
+  const { quote, status: streamStatus } = useMarketStream();
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
@@ -113,8 +116,11 @@ export function TradingWorkspace() {
     (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
     (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
     ? data : undefined;
+  const liveCandle = useMemo(() => marketSnapshot && quote
+    ? applyMarketStreamQuote(marketSnapshot.candles, quote, timeframe)
+    : null, [marketSnapshot, quote, timeframe]);
   const positive = (marketSnapshot?.changePercent ?? instrument.changePercent) >= 0;
-  const activePrice = marketSnapshot?.price ?? instrument.price;
+  const activePrice = quote?.price ?? marketSnapshot?.price ?? instrument.price;
   const displayTicker = marketSnapshot?.ticker ?? instrument.ticker;
   const displayName = marketSnapshot?.name ?? instrument.name;
   const quoteCurrency = marketSnapshot?.quoteCurrency ?? instrument.quoteCurrency;
@@ -240,7 +246,7 @@ export function TradingWorkspace() {
           {isPublicProvider && marketSnapshot ? <span className="subbar-quote-currency">QUOTE: {quoteCurrency}</span> : null}
         </div>
         <span className="subbar-separator" />
-        <span className="subbar-live"><span /> {isPublicProvider ? (marketSnapshot ? "PUBLIC MARKET DATA" : `CONNECTING ${selectedProvider.displayName.toUpperCase()}`) : "SIMULATED DATA"}</span>
+        <span className="subbar-live"><span /> {isPublicProvider ? (isCapitalComAvailable || isOandaAvailable ? streamStatus === "live" ? "LIVE STREAM" : streamStatus === "error" ? "STREAM UNAVAILABLE" : "CONNECTING LIVE FEED" : marketSnapshot ? "PUBLIC MARKET DATA" : `CONNECTING ${selectedProvider.displayName.toUpperCase()}`) : "SIMULATED DATA"}</span>
         <div className="subbar-spacer" />
         <button className="subbar-action" type="button" onClick={() => setNotification("Alert builder is part of the next analysis module.")}><Bell size={13} /> Alert</button>
         <button className="subbar-action" type="button" onClick={() => setNotification("Snapshot export will be enabled with workspace persistence.")}><Maximize2 size={13} /> Snapshot</button>
@@ -264,14 +270,14 @@ export function TradingWorkspace() {
               <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
             </div>
             <div className="terminal-price-summary">
-              <strong>{marketSnapshot || !isPublicProvider ? formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: selectedSymbol === "EURUSD" ? 4 : 2 }) : "—"}</strong>
+              <strong>{marketSnapshot || quote || !isPublicProvider ? formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: selectedSymbol === "EURUSD" ? 4 : 2 }) : "—"}</strong>
               <span className={positive ? "positive" : "negative"}>{marketSnapshot || !isPublicProvider ? formatPercent(marketSnapshot?.changePercent ?? instrument.changePercent) : "—"}</span>
             </div>
             <div className="terminal-ohlc">
-              <span>O <b>{marketSnapshot?.candles.at(-1)?.open.toLocaleString("en-US") ?? "—"}</b></span>
-              <span>H <b>{marketSnapshot?.candles.at(-1)?.high.toLocaleString("en-US") ?? "—"}</b></span>
-              <span>L <b>{marketSnapshot?.candles.at(-1)?.low.toLocaleString("en-US") ?? "—"}</b></span>
-              <span>C <b>{marketSnapshot?.candles.at(-1)?.close.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>O <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.open.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>H <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.high.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>L <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.low.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>C <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.close.toLocaleString("en-US") ?? "—"}</b></span>
             </div>
           </div>
 
@@ -285,6 +291,7 @@ export function TradingWorkspace() {
             ) : marketSnapshot ? (
               <CandlestickChart
                 candles={marketSnapshot.candles}
+                liveCandle={liveCandle}
                 symbol={displayTicker}
                 mode={chartMode}
                 showSma={showSma}
@@ -343,7 +350,7 @@ export function TradingWorkspace() {
 
       <footer className="terminal-statusbar">
         <span><span className="terminal-status-dot" /> {notification}</span>
-        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} DATA` : "SIMULATED DATA"}</span><span>UTC</span></span>
+        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} ${(isCapitalComAvailable || isOandaAvailable) && streamStatus === "live" ? "STREAM" : "DATA"}` : "SIMULATED DATA"}</span><span>UTC</span></span>
       </footer>
 
       {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}
