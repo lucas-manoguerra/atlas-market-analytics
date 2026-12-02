@@ -773,3 +773,22 @@ a { color: inherit; text-decoration: none; }
   .symbol-result-market { display: none; }
   .symbol-dialog-categories { padding-left: 10px; padding-right: 10px; }
 }
+
+.symbol-result-row:disabled { cursor: not-allowed; opacity: .58; }
+.symbol-result-row.discovery-only:hover { background: transparent; }
+.symbol-result-exchange.live { color: #35b995; font-weight: 750; }
+
+.symbol-load-more {
+  display: block;
+  width: calc(100% - 16px);
+  height: 32px;
+  margin: 4px 8px 8px;
+  border: 1px solid var(--tv-border);
+  border-radius: 4px;
+  background: #202532;
+  color: #b9c5d8;
+  cursor: pointer;
+  font-size: 9px;
+}
+.symbol-load-more:hover:not(:disabled) { background: #2a3446; color: #fff; }
+.symbol-load-more:disabled { cursor: wait; opacity: .6; }

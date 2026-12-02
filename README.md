@@ -18,12 +18,13 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/`: Trading workspace with chart, drawing toolbar, watchlist and symbol details.
 - `/providers`: Provider discovery catalogue and comparison shortlist.
 - `/api/market`: Server-side market data route with provider selection via `?provider=<id>`.
+- `/api/market/symbols`: Cached public exchange symbol discovery with exchange-prefix search and offset pagination.
 
 ## Trading workspace
 
 The terminal uses a TradingView Supercharts-inspired composition: top symbol/timeframe/indicator toolbar, left drawing-tool rail, central chart, right watchlist/detail dock and bottom analysis tabs. Atlas retains its own identity and does not use TradingView's proprietary branding or charting assets.
 
-Implemented chart interactions include symbol search (`/` or `Ctrl/Cmd+K`), timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering.
+Implemented chart interactions include Search Symbol (`/` or `Ctrl/Cmd+K`), uppercase input, `EXCHANGE:SYMBOL` filtering, public exchange directory results, feed-availability labels, timeframe selection, candlestick/line mode, volume and SMA 20 overlays, and visible-range presets. The Lightweight Charts library is used for rendering.
 
 The current drawing toolbar and bottom analysis panels are UI scaffolds: selecting a drawing tool updates the active state, but the drawing primitives, Pine editor, strategy testing, broker execution and persistent workspace layouts are not implemented yet.
 
@@ -39,9 +40,13 @@ The directory snapshot is sourced from [Awesome Trading Services, Market Data AP
 - `features/market/infrastructure/provider-registry.ts`: server-side adapter registry.
 - `features/market/infrastructure/mock-market-adapter.ts`: deterministic Atlas Demo data for crypto, equities and FX.
 - `features/market/infrastructure/binance-spot-adapter.ts`: public Binance Spot REST data for BTC, ETH and SOL against USDT.
+- `features/market/infrastructure/binance-usdm-futures-adapter.ts`: public Binance USDⓈ-M perpetual market data.
+- `features/market/infrastructure/bybit-linear-adapter.ts`: public Bybit Linear perpetual market data.
+- `features/market/infrastructure/okx-swap-adapter.ts`: public OKX Swap market data.
+- `app/api/market/symbols/route.ts`: cached symbol directories for Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap.
 - `features/providers/data/trading-services.catalog.json`: public discovery metadata, separate from the active adapter registry.
 
-The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. The Binance Spot adapter uses the official public market-data-only REST host and does not require API credentials. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to Binance BTCUSDT/ETHUSDT/SOLUSDT pairs and displays USDT as the quote asset. It polls every 30 seconds, validates ticker and OHLCV payloads, applies request timeouts and surfaces 429/418 back-off information. WebSocket streams, equities, FX, order execution and account access are not part of this adapter.
+The API accepts `provider` as a query parameter. An unknown provider is rejected; selecting a catalogue entry does not automatically connect an API. The active adapters use public REST endpoints and do not require API credentials. Atlas maps its BTCUSD/ETHUSD/SOLUSD aliases to exchange-native USDT pairs and displays USDT as the quote asset. Search Symbol discovers instruments from public exchange directories, cached server-side for one hour. A discovered instrument is marked LIVE only when the selected provider has an active chart adapter for that exact supported pair; other directory results are visible but disabled until a compatible adapter is implemented. Search currently discovers Binance Spot/USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap. WebSocket streams, broad non-crypto coverage, order execution and private account access remain separate work.
 
 ## Architecture
 
@@ -69,11 +74,11 @@ pnpm peers check
 pnpm check
 ```
 
-Current tests cover domain validation and candle invariants, Binance payload normalization and failure handling, provider registry behaviour, API boundaries, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
+Current tests cover domain validation and candle invariants, public provider payload normalization and failure handling, provider registry behaviour, API boundaries, public symbol directory aggregation and pagination, provider catalogue filtering/pagination/comparison, symbol search interactions and automated WCAG 2.1 A/AA checks for the watchlist.
 
 ## Market data notice
 
-When the selected instrument is BTC, ETH or SOL, Atlas requests its matching Binance Spot pair (BTCUSDT, ETHUSDT or SOLUSDT). Only the selected instrument is polled live in this iteration; other watchlist rows remain explicitly labelled Atlas Demo until a separate multi-symbol subscription task is implemented. Binance quotes are USDT, not USD. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Public endpoint access requires no API key, but vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
+When the selected instrument is BTC, ETH or SOL, Atlas requests its matching exchange-native USDT pair through the selected connected provider. Only the selected instrument is polled live; other watchlist rows remain explicitly labelled Atlas Demo until a separate multi-symbol subscription task is implemented. Public symbol discovery does not imply a live chart feed: only providers with a compatible adapter are marked LIVE and selectable. The Atlas Demo adapter remains available for deterministic simulated crypto, equities and FX data. Vendor terms, data display permissions and redistribution rights must be reviewed before production or commercial use. Neither feed is intended for trading, investment decisions or backtesting without additional validation and appropriate licensing.
 
 ## Repository workflow
 
@@ -81,7 +86,7 @@ Atlas is maintained by one developer and uses one focused pull request per task.
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, Conventional Commits, local checks and the single-PR process.
 - Read [the development workflow](docs/development/workflow.md) for the recommended `git` and `gh` commands.
-- Read [the architecture overview](docs/architecture/overview.md), [ADR 0001](docs/decisions/0001-market-data-adapters.md) and [ADR 0002](docs/decisions/0002-binance-spot-market-data.md) before changing provider boundaries.
+- Read [the architecture overview](docs/architecture/overview.md), [ADR 0001](docs/decisions/0001-market-data-adapters.md), [ADR 0002](docs/decisions/0002-binance-spot-market-data.md) and [ADR 0003](docs/decisions/0003-dynamic-symbol-discovery.md) before changing provider boundaries.
 - Pull requests use the repository template and run the GitHub Actions quality workflow.
 
 Use the GitHub CLI (`gh`) for repository and pull-request operations. Keep API tokens and vendor credentials out of commits, issue bodies, PR descriptions and browser bundles.
