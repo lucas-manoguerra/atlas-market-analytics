@@ -164,6 +164,37 @@ describe("market symbol directory", () => {
     expect(payload.results).toEqual([expect.objectContaining({ providerId: "capital-com", ticker: "AAPL_CFD", feedAvailable: true })]);
   });
 
+  it("discovers only account-enabled OANDA v20 CFDs", async () => {
+    vi.stubEnv("OANDA_API_TOKEN", "test-oanda-token");
+    vi.stubEnv("OANDA_ACCOUNT_ID", "001-001-1234567-001");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      expect(url.hostname).toBe("api-fxpractice.oanda.com");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-oanda-token");
+      return new Response(JSON.stringify({ instruments: [
+        { name: "US30_USD", displayName: "US Wall St 30", type: "CFD" },
+        { name: "EUR_USD", displayName: "EUR/USD", type: "CURRENCY" },
+        { name: "XAU_USD", displayName: "Gold", type: "METAL" },
+      ] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=OANDA%3AUS30"));
+    const payload = await response.json() as { results: Array<{ providerId: string; ticker: string; productType: string; category: string; feedAvailable: boolean }> };
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([expect.objectContaining({
+      providerId: "oanda-v20", ticker: "US30_USD", productType: "cfd", category: "CFD", feedAvailable: true,
+    })]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("reports OANDA v20 as unconfigured when token or account ID is absent", async () => {
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=OANDA%3AUS30"));
+    const payload = await response.json() as { results: unknown[]; unconfiguredProviders: string[] };
+    expect(payload.results).toEqual([]);
+    expect(payload.unconfiguredProviders).toContain("oanda-v20");
+  });
+
   it("reports Capital.com as unconfigured when its broker credentials are absent", async () => {
     const response = await GET(new Request("http://localhost/api/market/symbols?q=CAPITAL.COM%3AAAPL"));
     const payload = await response.json() as { results: unknown[]; unconfiguredProviders: string[] };

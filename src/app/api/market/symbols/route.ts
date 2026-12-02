@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCapitalComCredentials, searchCapitalComMarkets } from "@/features/market/infrastructure/capital-com-client";
+import { getOandaV20Credentials, searchOandaCfdInstruments } from "@/features/market/infrastructure/oanda-v20-client";
 
 type ProductType = "spot" | "perpetual" | "future" | "option" | "equity" | "etf" | "forex" | "cfd";
 
@@ -72,6 +73,8 @@ function createResult(
         : providerSymbol;
   const feedAvailable = providerId === "capital-com"
     ? Boolean(getCapitalComCredentials()) && productType === "cfd"
+    : providerId === "oanda-v20"
+      ? Boolean(getOandaV20Credentials()) && productType === "cfd"
     : providerId === "twelve-data"
     ? Boolean(process.env.TWELVE_DATA_API_KEY) && process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal" &&
       (productType === "equity" || productType === "etf")
@@ -230,6 +233,23 @@ async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
   });
 }
 
+async function loadOandaV20(_term: string): Promise<DiscoveredMarketSymbol[]> {
+  if (!getOandaV20Credentials()) return [];
+  const payload = record(await searchOandaCfdInstruments());
+  return records(payload?.instruments).flatMap((item) => {
+    const instrument = text(item.name);
+    const instrumentType = text(item.type);
+    if (!instrument || instrumentType !== "CFD") return [];
+    const displayName = text(item.displayName) ?? instrument;
+    const parts = instrument.split("_");
+    const baseAsset = parts[0] ?? instrument;
+    const quoteCandidate = parts.at(-1) ?? "";
+    const quoteAsset = /^[A-Z]{3}$/.test(quoteCandidate) ? quoteCandidate : "UNK";
+    const result = createResult("oanda-v20", "OANDA", instrument, instrument, quoteAsset, "cfd", displayName);
+    return [{ ...result, id: `oanda-v20:CFD:${instrument}`, ticker: instrument, baseAsset, feedAvailable: true, feedLabel: "LIVE" }];
+  });
+}
+
 async function loadCapitalCom(term: string): Promise<DiscoveredMarketSymbol[]> {
   if (!getCapitalComCredentials()) return [];
   const payload = record(await searchCapitalComMarkets(term));
@@ -333,6 +353,9 @@ export async function GET(request: Request): Promise<NextResponse> {
     process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal";
   const capitalComRequested = (!requestedProvider || requestedProvider === "capital-com") &&
     (!exchange || "CAPITAL.COM".includes(exchange) || "CAPITAL-COM".includes(exchange));
+  const oandaRequested = (!requestedProvider || requestedProvider === "oanda-v20") &&
+    (!exchange || "OANDA".includes(exchange) || "OANDA-V20".includes(exchange));
+  const oandaConfigured = Boolean(getOandaV20Credentials());
   const capitalComConfigured = Boolean(getCapitalComCredentials());
   const alphaVantageRequested = requestedProvider === "alpha-vantage" ||
     Boolean(exchange && ("ALPHA VANTAGE".includes(exchange) || "ALPHA-VANTAGE".includes(exchange)));
@@ -342,6 +365,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     ...(twelveDataRequested && !twelveDataDisplayEnabled ? ["twelve-data"] : []),
     ...(alphaVantageRequested && !alphaVantageEnabled ? ["alpha-vantage"] : []),
     ...(capitalComRequested && !capitalComConfigured ? ["capital-com"] : []),
+    ...(oandaRequested && !oandaConfigured ? ["oanda-v20"] : []),
   ];
   const directories = PROVIDER_DIRECTORIES.filter((provider) =>
     (!requestedProvider || provider.providerId === requestedProvider) &&
@@ -357,6 +381,9 @@ export async function GET(request: Request): Promise<NextResponse> {
       : []),
     ...(term.length > 0 && capitalComConfigured && capitalComRequested
       ? [{ providerId: "capital-com", exchange: "CAPITAL.COM", load: () => loadCapitalCom(term) }]
+      : []),
+    ...(term.length > 0 && oandaConfigured && oandaRequested
+      ? [{ providerId: "oanda-v20", exchange: "OANDA", load: () => loadOandaV20(term) }]
       : []),
   ];
   if (selectedDirectories.length === 0) {

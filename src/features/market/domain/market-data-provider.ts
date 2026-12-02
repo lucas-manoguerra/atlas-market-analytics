@@ -65,6 +65,7 @@ export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "twelve-data", displayName: "Twelve Data · Equities & ETFs", marketType: "equities" },
   { id: "alpha-vantage", displayName: "Alpha Vantage · EOD Equities, ETFs & Forex", marketType: "multi-asset", supportedTimeframes: ["1D", "1W"] },
   { id: "capital-com", displayName: "Capital.com · CFDs", marketType: "cfds" },
+  { id: "oanda-v20", displayName: "OANDA v20 · CFDs", marketType: "cfds" },
   { id: "mock", displayName: "Atlas Demo", marketType: "demo" },
 ] as const;
 

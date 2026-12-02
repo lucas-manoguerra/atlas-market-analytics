@@ -130,6 +130,28 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("selects an OANDA v20 CFD with its account-native instrument name", async () => {
+    const cfd = {
+      id: "oanda-v20:CFD:US30_USD", providerId: "oanda-v20", exchange: "OANDA",
+      ticker: "US30_USD", providerSymbol: "US30_USD", name: "US Wall St 30", baseAsset: "US30",
+      quoteAsset: "USD", productType: "cfd", feedAvailable: true, feedLabel: "LIVE", category: "CFD",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: [cfd], unavailableProviders: [], unconfiguredProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+    const option = await screen.findByRole("option", { name: /US30_USD.*OANDA.*LIVE/ });
+    await user.click(option);
+    expect(useDashboardStore.getState().selectedSymbol).toBe("US30_USD");
+    expect(useDashboardStore.getState().selectedInstrument).toMatchObject({
+      productType: "cfd", category: "CFD", exchange: "OANDA", providerSymbol: "US30_USD",
+    });
+    expect(useDashboardStore.getState().providerId).toBe("oanda-v20");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("shows discovered-only symbols without pretending the chart feed is connected", async () => {
     render(<SymbolSearchDialog onClose={vi.fn()} />);
 

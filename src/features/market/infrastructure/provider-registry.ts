@@ -10,6 +10,7 @@ import { okxSwapAdapter } from "./okx-swap-adapter";
 import { twelveDataAdapter } from "./twelve-data-adapter";
 import { alphaVantageAdapter } from "./alpha-vantage-adapter";
 import { capitalComAdapter } from "./capital-com-adapter";
+import { oandaV20CfdAdapter } from "./oanda-v20-cfd-adapter";
 
 class MarketDataProviderRegistry {
   private readonly providers = new Map<string, MarketDataProvider>();
@@ -52,6 +53,7 @@ marketDataProviders.register(okxSwapAdapter);
 marketDataProviders.register(twelveDataAdapter);
 marketDataProviders.register(alphaVantageAdapter);
 marketDataProviders.register(capitalComAdapter);
+marketDataProviders.register(oandaV20CfdAdapter);
 
 export function registerMarketDataProvider(provider: MarketDataProvider): void {
   marketDataProviders.register(provider);
