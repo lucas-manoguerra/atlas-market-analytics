@@ -63,6 +63,7 @@ export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "bybit-linear", displayName: "Bybit Linear Perpetual", marketType: "perpetual" },
   { id: "okx-swap", displayName: "OKX Perpetual Swap", marketType: "perpetual" },
   { id: "twelve-data", displayName: "Twelve Data · Equities & ETFs", marketType: "equities" },
+  { id: "alpha-vantage", displayName: "Alpha Vantage · EOD Equities & ETFs", marketType: "equities", supportedTimeframes: ["1D", "1W"] },
   { id: "mock", displayName: "Atlas Demo", marketType: "demo" },
 ] as const;
 
@@ -85,6 +86,8 @@ export interface MarketDataRequest {
   productType?: MarketProductType;
   name?: string;
   providerSymbol?: string;
+  marketRegion?: string;
+  quoteCurrency?: string;
 }
 
 export interface MarketQuote {
@@ -104,6 +107,7 @@ export interface MarketDataProvider {
   readonly capabilities: readonly MarketFeedCapability[];
   readonly supportedSymbols: readonly MarketSymbol[];
   supportsSymbol?(request: MarketDataRequest): boolean;
+  supportsTimeframe?(timeframe: Timeframe): boolean;
   getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot>;
   getCandles?(request: MarketDataRequest): Promise<readonly Candle[]>;
   getQuote?(symbol: string): Promise<MarketQuote>;

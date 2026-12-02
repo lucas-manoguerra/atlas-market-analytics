@@ -13,6 +13,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   const productType = productTypeParam && isMarketProductType(productTypeParam) ? productTypeParam : undefined;
   const name = searchParams.get("name") ?? undefined;
   const providerSymbol = searchParams.get("providerSymbol") ?? undefined;
+  const marketRegion = searchParams.get("marketRegion") ?? undefined;
+  const quoteCurrency = searchParams.get("quoteCurrency") ?? undefined;
 
   if (!isMarketSymbol(symbolParam)) {
     return NextResponse.json({ error: "Unsupported or missing market symbol" }, { status: 400 });
@@ -28,6 +30,12 @@ export async function GET(request: Request): Promise<NextResponse> {
     if (productTypeParam && !productType) {
       return NextResponse.json({ error: "Unsupported product type" }, { status: 400 });
     }
+    if (marketRegion && marketRegion.length > 60) {
+      return NextResponse.json({ error: "Market region is too long" }, { status: 400 });
+    }
+    if (quoteCurrency && !/^[A-Z]{3,5}$/.test(quoteCurrency)) {
+      return NextResponse.json({ error: "Unsupported quote currency" }, { status: 400 });
+    }
 
     const marketRequest = {
       symbol: symbolParam,
@@ -36,8 +44,13 @@ export async function GET(request: Request): Promise<NextResponse> {
       ...(productType ? { productType } : {}),
       ...(name ? { name } : {}),
       ...(providerSymbol ? { providerSymbol } : {}),
+      ...(marketRegion ? { marketRegion } : {}),
+      ...(quoteCurrency ? { quoteCurrency } : {}),
     };
 
+    if (provider.supportsTimeframe && !provider.supportsTimeframe(timeframeParam)) {
+      return NextResponse.json({ error: provider.displayName + " does not support the " + timeframeParam + " timeframe" }, { status: 422 });
+    }
     if (provider.supportsSymbol ? !provider.supportsSymbol(marketRequest) : !provider.supportedSymbols.includes(symbolParam)) {
       return NextResponse.json(
         { error: `${provider.displayName} does not support ${symbolParam}` },

@@ -52,6 +52,17 @@ describe("dashboard store", () => {
     expect(useDashboardStore.getState().providerId).toBe("twelve-data");
   });
 
+  it("resets to a supported daily timeframe when selecting Alpha Vantage", () => {
+    useDashboardStore.getState().setTimeframe("15m");
+    useDashboardStore.getState().setSelectedInstrument({
+      symbol: "SPY", ticker: "SPY", name: "SPDR S&P 500 ETF Trust", category: "Equity", productType: "etf",
+      quoteCurrency: "USD", volumeCurrency: "USD", price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+      marketRegion: "United States", providerSymbol: "SPY",
+    }, "alpha-vantage");
+    expect(useDashboardStore.getState().timeframe).toBe("1D");
+    expect(useDashboardStore.getState().providerId).toBe("alpha-vantage");
+  });
+
   it("allows switching providers explicitly", () => {
     useDashboardStore.getState().setProviderId("mock");
 

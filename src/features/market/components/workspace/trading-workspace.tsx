@@ -110,7 +110,7 @@ export function TradingWorkspace() {
   }, []);
 
   const marketSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
-    (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange)
+    (!(instrument.productType === "equity" || instrument.productType === "etf") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion)
     ? data : undefined;
   const positive = (marketSnapshot?.changePercent ?? instrument.changePercent) >= 0;
   const activePrice = marketSnapshot?.price ?? instrument.price;
@@ -118,9 +118,14 @@ export function TradingWorkspace() {
   const displayName = marketSnapshot?.name ?? instrument.name;
   const quoteCurrency = marketSnapshot?.quoteCurrency ?? instrument.quoteCurrency;
   const isCryptoAvailable = isBinanceSupportedSymbol(selectedSymbol);
-  const isTwelveDataAvailable = instrument.productType === "equity" || instrument.productType === "etf";
+  const isTwelveDataAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "twelve-data";
+  const isAlphaVantageAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "alpha-vantage";
   const isMockAvailable = MARKET_SYMBOLS.some((symbol) => symbol === selectedSymbol);
   const selectedProvider = getMarketDataProviderOption(providerId);
+  const selectedProviderOption = MARKET_DATA_PROVIDER_OPTIONS.find((option) => option.id === providerId);
+  const supportedTimeframes: readonly (typeof TIMEFRAMES)[number][] = selectedProviderOption && "supportedTimeframes" in selectedProviderOption
+    ? selectedProviderOption.supportedTimeframes
+    : TIMEFRAMES;
   const isPublicProvider = providerId !== "mock";
 
   return (
@@ -135,7 +140,7 @@ export function TradingWorkspace() {
           <span className="terminal-symbol-avatar">{instrument.ticker.slice(0, 1)}</span>
           <span className="terminal-symbol-copy">
             <strong>{instrument.ticker}</strong>
-            <small>{PRODUCT_TYPE_LABELS[instrument.productType].toUpperCase()} · {instrument.category.toUpperCase()}</small>
+            <small>{PRODUCT_TYPE_LABELS[instrument.productType].toUpperCase()} · {instrument.category.toUpperCase()}{instrument.marketRegion ? " · " + instrument.marketRegion.toUpperCase() : ""}</small>
           </span>
           <ChevronDown size={13} />
         </button>
@@ -152,6 +157,7 @@ export function TradingWorkspace() {
               key={item}
               className={timeframe === item ? "terminal-timeframe active" : "terminal-timeframe"}
               aria-pressed={timeframe === item}
+              disabled={!supportedTimeframes.includes(item)}
               onClick={() => setTimeframe(item)}
             >
               {item}
@@ -199,7 +205,13 @@ export function TradingWorkspace() {
               }}
             >
               {MARKET_DATA_PROVIDER_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id} disabled={option.id === "mock" ? !isMockAvailable : !(option.id === "twelve-data" ? isTwelveDataAvailable : isCryptoAvailable)}>
+                <option key={option.id} value={option.id} disabled={option.id === "mock"
+                  ? !isMockAvailable
+                  : option.id === "twelve-data"
+                    ? !isTwelveDataAvailable
+                    : option.id === "alpha-vantage"
+                      ? !isAlphaVantageAvailable
+                      : !isCryptoAvailable}>
                   {option.displayName}
                 </option>
               ))}

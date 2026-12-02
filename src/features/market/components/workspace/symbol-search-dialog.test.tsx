@@ -75,6 +75,39 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("selects Alpha Vantage end-of-day instruments with region metadata and 1D timeframe", async () => {
+    const result = {
+      id: "alpha-vantage:United States:SPY",
+      providerId: "alpha-vantage",
+      exchange: "",
+      marketRegion: "United States",
+      ticker: "SPY",
+      providerSymbol: "SPY",
+      name: "SPDR S&P 500 ETF Trust",
+      baseAsset: "SPY",
+      quoteAsset: "USD",
+      productType: "etf",
+      feedAvailable: true,
+      feedLabel: "EOD",
+      category: "Equity",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: [result], unavailableProviders: [], unconfiguredProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    useDashboardStore.getState().setTimeframe("15m");
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+
+    const option = await screen.findByRole("option", { name: /SPY.*United States.*EOD/ });
+    await user.click(option);
+    expect(useDashboardStore.getState().selectedSymbol).toBe("SPY");
+    expect(useDashboardStore.getState().selectedInstrument.marketRegion).toBe("United States");
+    expect(useDashboardStore.getState().providerId).toBe("alpha-vantage");
+    expect(useDashboardStore.getState().timeframe).toBe("1D");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("shows discovered-only symbols without pretending the chart feed is connected", async () => {
     render(<SymbolSearchDialog onClose={vi.fn()} />);
 

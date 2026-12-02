@@ -35,6 +35,7 @@ export interface MarketInstrument {
   marketCap: number;
   exchange?: string;
   providerSymbol?: string;
+  marketRegion?: string;
 }
 
 export interface MarketSnapshot extends MarketInstrument {
@@ -79,6 +80,7 @@ export function isMarketSnapshot(value: unknown): value is MarketSnapshot {
     typeof candidate.providerId === "string" &&
     (candidate.exchange === undefined || typeof candidate.exchange === "string") &&
     (candidate.providerSymbol === undefined || typeof candidate.providerSymbol === "string") &&
+    (candidate.marketRegion === undefined || typeof candidate.marketRegion === "string") &&
     typeof candidate.quoteCurrency === "string" &&
     typeof candidate.volumeCurrency === "string" &&
     numericFields.every((field) => typeof candidate[field] === "number" && Number.isFinite(candidate[field])) &&

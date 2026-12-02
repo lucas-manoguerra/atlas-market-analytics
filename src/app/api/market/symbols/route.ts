@@ -15,6 +15,8 @@ export interface DiscoveredMarketSymbol {
   status: "trading";
   feedAvailable: boolean;
   category: "Crypto" | "Equity" | "Forex";
+  marketRegion?: string;
+  feedLabel: "LIVE" | "EOD" | "CATALOG";
 }
 
 interface ProviderDirectory {
@@ -58,6 +60,7 @@ function createResult(
   quoteAsset: string,
   productType: ProductType,
   name?: string,
+  marketRegion?: string,
 ): DiscoveredMarketSymbol {
   const ticker = providerId === "okx-swap"
     ? providerSymbol
@@ -66,6 +69,13 @@ function createResult(
       : productType === "perpetual"
         ? `${providerSymbol}.P`
         : providerSymbol;
+  const feedAvailable = providerId === "twelve-data"
+    ? Boolean(process.env.TWELVE_DATA_API_KEY) && process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal" &&
+      (productType === "equity" || productType === "etf")
+    : providerId === "alpha-vantage"
+      ? Boolean(process.env.ALPHA_VANTAGE_API_KEY) && process.env.ALPHA_VANTAGE_USAGE === "personal" &&
+        (productType === "equity" || productType === "etf")
+      : ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId);
   return {
     id: `${providerId}:${exchange}:${providerSymbol}`,
     providerId,
@@ -77,11 +87,10 @@ function createResult(
     quoteAsset,
     productType,
     status: "trading",
-    feedAvailable: providerId === "twelve-data"
-      ? Boolean(process.env.TWELVE_DATA_API_KEY) && process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal" &&
-        (productType === "equity" || productType === "etf")
-      : ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId),
+    feedAvailable,
+    feedLabel: feedAvailable ? (providerId === "alpha-vantage" ? "EOD" : "LIVE") : "CATALOG",
     category: productType === "forex" ? "Forex" : productType === "equity" || productType === "etf" ? "Equity" : "Crypto",
+    ...(marketRegion ? { marketRegion } : {}),
   };
 }
 
@@ -218,6 +227,38 @@ async function loadTwelveData(term: string): Promise<DiscoveredMarketSymbol[]> {
   });
 }
 
+async function loadAlphaVantage(term: string): Promise<DiscoveredMarketSymbol[]> {
+  const apiKey = process.env.ALPHA_VANTAGE_API_KEY;
+  if (!apiKey) return [];
+  const params = new URLSearchParams({ function: "SYMBOL_SEARCH", keywords: term, apikey: apiKey });
+  const response = await fetch("https://www.alphavantage.co/query?" + params.toString(), {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    cache: "force-cache",
+    next: { revalidate: 86_400 },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error("Alpha Vantage symbol search returned HTTP " + response.status);
+  const payload = record(await response.json());
+  if (typeof payload?.Note === "string" || typeof payload?.Information === "string") {
+    throw new Error("Alpha Vantage symbol search rate limit reached");
+  }
+  return records(payload?.bestMatches).flatMap((item) => {
+    const symbol = text(item["1. symbol"]);
+    const name = text(item["2. name"]);
+    const instrumentType = text(item["3. type"]);
+    const region = text(item["4. region"]);
+    const currency = text(item["8. currency"]);
+    if (!symbol || !name || !instrumentType || !region || !currency) return [];
+    const normalizedType = instrumentType.toLowerCase();
+    const productType: ProductType | null = normalizedType === "etf" ? "etf"
+      : normalizedType.includes("equity") || normalizedType.includes("stock") ? "equity" : null;
+    if (!productType) return [];
+    const result = createResult("alpha-vantage", "", symbol, symbol, currency, productType, name, region);
+    return [{ ...result, id: "alpha-vantage:" + region + ":" + symbol }];
+  });
+}
+
 async function loadBingx(): Promise<DiscoveredMarketSymbol[]> {
   const payload = record(await fetchJson("https://open-api.bingx.com/openApi/swap/v2/quote/contracts"));
   if (payload?.code !== 0) throw new Error("BingX returned an unsuccessful contract directory response");
@@ -265,15 +306,27 @@ export async function GET(request: Request): Promise<NextResponse> {
     (!exchange || "TWELVE DATA".includes(exchange) || "TWELVE-DATA".includes(exchange));
   const twelveDataDisplayEnabled = Boolean(process.env.TWELVE_DATA_API_KEY) &&
     process.env.TWELVE_DATA_DISPLAY_ENTITLEMENT === "internal";
-  const unconfiguredProviders = twelveDataRequested && !twelveDataDisplayEnabled ? ["twelve-data"] : [];
+  const alphaVantageRequested = requestedProvider === "alpha-vantage" ||
+    Boolean(exchange && ("ALPHA VANTAGE".includes(exchange) || "ALPHA-VANTAGE".includes(exchange)));
+  const alphaVantageEnabled = Boolean(process.env.ALPHA_VANTAGE_API_KEY) &&
+    process.env.ALPHA_VANTAGE_USAGE === "personal";
+  const unconfiguredProviders = [
+    ...(twelveDataRequested && !twelveDataDisplayEnabled ? ["twelve-data"] : []),
+    ...(alphaVantageRequested && !alphaVantageEnabled ? ["alpha-vantage"] : []),
+  ];
   const directories = PROVIDER_DIRECTORIES.filter((provider) =>
     (!requestedProvider || provider.providerId === requestedProvider) &&
     (!exchange || provider.exchange.includes(exchange) || provider.providerId.toUpperCase().includes(exchange)),
   );
-  const selectedDirectories = term.length > 0 && process.env.TWELVE_DATA_API_KEY &&
-    twelveDataRequested
-    ? [...directories, { providerId: "twelve-data", exchange: "TWELVE DATA", load: () => loadTwelveData(term) }]
-    : directories;
+  const selectedDirectories = [
+    ...directories,
+    ...(term.length > 0 && process.env.TWELVE_DATA_API_KEY && twelveDataRequested
+      ? [{ providerId: "twelve-data", exchange: "TWELVE DATA", load: () => loadTwelveData(term) }]
+      : []),
+    ...(term.length > 0 && process.env.ALPHA_VANTAGE_API_KEY && alphaVantageRequested
+      ? [{ providerId: "alpha-vantage", exchange: "ALPHA VANTAGE", load: () => loadAlphaVantage(term) }]
+      : []),
+  ];
   if (selectedDirectories.length === 0) {
     return NextResponse.json({ results: [], unavailableProviders: [], unconfiguredProviders });
   }

@@ -776,7 +776,7 @@ a { color: inherit; text-decoration: none; }
 
 .symbol-result-row:disabled { cursor: not-allowed; opacity: .58; }
 .symbol-result-row.discovery-only:hover { background: transparent; }
-.symbol-result-exchange.live { color: #35b995; font-weight: 750; }
+.symbol-result-exchange.live { color: #35b995; font-weight: 750; }\n.symbol-result-exchange.eod { color: #8ea4c8; font-weight: 750; }
 
 .symbol-load-more {
   display: block;
