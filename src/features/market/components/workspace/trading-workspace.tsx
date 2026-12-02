@@ -21,7 +21,8 @@ import {
   Star,
 } from "lucide-react";
 import { useDashboardStore } from "@/store/dashboard-store";
-import { MARKET_CATALOG, TIMEFRAMES, isBinanceSupportedSymbol } from "@/features/market/domain/market.types";
+import { MARKET_CATALOG, TIMEFRAMES, isBinanceSupportedSymbol, type MarketProductType } from "@/features/market/domain/market.types";
+import { MARKET_DATA_PROVIDER_OPTIONS, getMarketDataProviderOption, isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
 import { useMarketData } from "@/features/market/hooks/use-market-data";
 import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
 import { CandlestickChart, type ChartMode } from "@/features/market/components/candlestick-chart";
@@ -43,6 +44,17 @@ const CHART_RANGES: Array<{ id: ChartRange; bars: number }> = [
   { id: "5Y", bars: 160 },
   { id: "All", bars: 160 },
 ];
+
+const PRODUCT_TYPE_LABELS: Record<MarketProductType, string> = {
+  spot: "Spot",
+  perpetual: "Perpetual",
+  future: "Futures",
+  option: "Options",
+  equity: "Equity",
+  etf: "ETF",
+  cfd: "CFD",
+  forex: "FX",
+};
 
 const TOOL_LABELS: Record<DrawingTool, string> = {
   cursor: "Cursor",
@@ -100,13 +112,15 @@ export function TradingWorkspace() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  const marketSnapshot = data?.symbol === selectedSymbol ? data : undefined;
+  const marketSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId ? data : undefined;
   const positive = (marketSnapshot?.changePercent ?? instrument.changePercent) >= 0;
   const activePrice = marketSnapshot?.price ?? instrument.price;
   const displayTicker = marketSnapshot?.ticker ?? instrument.ticker;
   const displayName = marketSnapshot?.name ?? instrument.name;
   const quoteCurrency = marketSnapshot?.quoteCurrency ?? instrument.quoteCurrency;
-  const isBinanceAvailable = isBinanceSupportedSymbol(selectedSymbol);
+  const isCryptoAvailable = isBinanceSupportedSymbol(selectedSymbol);
+  const selectedProvider = getMarketDataProviderOption(providerId);
+  const isPublicProvider = providerId !== "mock";
 
   return (
     <main className="trading-terminal">
@@ -120,13 +134,13 @@ export function TradingWorkspace() {
           <span className="terminal-symbol-avatar">{instrument.ticker.slice(0, 1)}</span>
           <span className="terminal-symbol-copy">
             <strong>{instrument.ticker}</strong>
-            <small>{instrument.category === "Crypto" ? "CRYPTO SPOT" : instrument.category === "Forex" ? "OANDA" : "NASDAQ"}</small>
+            <small>{PRODUCT_TYPE_LABELS[instrument.productType].toUpperCase()} · {instrument.category.toUpperCase()}</small>
           </span>
           <ChevronDown size={13} />
         </button>
         <button type="button" className="terminal-search-shortcut" onClick={() => setSearchOpen(true)}>
           <Search size={14} />
-          <span>Search markets</span>
+          <span>Search Symbol</span>
           <kbd>/</kbd>
         </button>
         <span className="terminal-topbar-divider hide-compact" aria-hidden="true" />
@@ -178,10 +192,16 @@ export function TradingWorkspace() {
             <select
               aria-label="Market data provider"
               value={providerId}
-              onChange={(event) => setProviderId(event.target.value === "binance-spot" ? "binance-spot" : "mock")}
+              onChange={(event) => {
+                const nextProviderId = event.currentTarget.value;
+                if (isMarketDataProviderId(nextProviderId)) setProviderId(nextProviderId);
+              }}
             >
-              <option value="binance-spot" disabled={!isBinanceAvailable}>Binance Spot</option>
-              <option value="mock">Atlas Demo</option>
+              {MARKET_DATA_PROVIDER_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id} disabled={option.id !== "mock" && !isCryptoAvailable}>
+                  {option.displayName}
+                </option>
+              ))}
             </select>
           </label>
           <Link className="terminal-toolbar-button provider-shortcut" href="/providers">
@@ -196,11 +216,11 @@ export function TradingWorkspace() {
         <div className="subbar-symbol-info">
           <strong>{displayName}</strong>
           <span>{displayTicker}</span>
-          <span className="subbar-exchange">{providerId === "binance-spot" ? "BINANCE SPOT" : "ATLAS DEMO"}</span>
-          {providerId === "binance-spot" && marketSnapshot ? <span className="subbar-quote-currency">QUOTE: {quoteCurrency}</span> : null}
+          <span className="subbar-exchange">{selectedProvider.displayName.toUpperCase()}</span>
+          {isPublicProvider && marketSnapshot ? <span className="subbar-quote-currency">QUOTE: {quoteCurrency}</span> : null}
         </div>
         <span className="subbar-separator" />
-        <span className="subbar-live"><span /> {providerId === "binance-spot" ? (marketSnapshot ? "PUBLIC MARKET DATA" : "CONNECTING BINANCE") : "SIMULATED DATA"}</span>
+        <span className="subbar-live"><span /> {isPublicProvider ? (marketSnapshot ? "PUBLIC MARKET DATA" : `CONNECTING ${selectedProvider.displayName.toUpperCase()}`) : "SIMULATED DATA"}</span>
         <div className="subbar-spacer" />
         <button className="subbar-action" type="button" onClick={() => setNotification("Alert builder is part of the next analysis module.")}><Bell size={13} /> Alert</button>
         <button className="subbar-action" type="button" onClick={() => setNotification("Snapshot export will be enabled with workspace persistence.")}><Maximize2 size={13} /> Snapshot</button>
@@ -219,7 +239,7 @@ export function TradingWorkspace() {
               <span className={`terminal-chart-coin ${instrument.category.toLowerCase()}`}>{instrument.ticker.slice(0, 1)}</span>
               <div>
                 <strong>{displayTicker}</strong>
-                <small>{displayName} · {instrument.category === "Crypto" ? "Spot" : instrument.category === "Forex" ? "FX" : "Stock"}</small>
+                <small>{displayName} · {PRODUCT_TYPE_LABELS[marketSnapshot?.productType ?? instrument.productType]}</small>
               </div>
               <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
             </div>
@@ -253,7 +273,7 @@ export function TradingWorkspace() {
               />
             ) : null}
             <div className="chart-provider-watermark">
-              ATLAS <span>·</span> {providerId === "binance-spot" ? "BINANCE SPOT" : "SIMULATED FEED"}
+              ATLAS <span>·</span> {isPublicProvider ? selectedProvider.displayName.toUpperCase() : "SIMULATED FEED"}
             </div>
           </div>
 
@@ -303,7 +323,7 @@ export function TradingWorkspace() {
 
       <footer className="terminal-statusbar">
         <span><span className="terminal-status-dot" /> {notification}</span>
-        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{providerId === "binance-spot" ? "BINANCE PUBLIC DATA" : "SIMULATED DATA"}</span><span>UTC</span></span>
+        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} DATA` : "SIMULATED DATA"}</span><span>UTC</span></span>
       </footer>
 
       {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}

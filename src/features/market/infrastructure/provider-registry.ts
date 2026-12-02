@@ -3,7 +3,10 @@ import {
   type MarketDataProvider,
 } from "../domain/market-data-provider";
 import { binanceSpotAdapter } from "./binance-spot-adapter";
+import { binanceUsdmFuturesAdapter } from "./binance-usdm-futures-adapter";
+import { bybitLinearAdapter } from "./bybit-linear-adapter";
 import { mockMarketAdapter } from "./mock-market-adapter";
+import { okxSwapAdapter } from "./okx-swap-adapter";
 
 class MarketDataProviderRegistry {
   private readonly providers = new Map<string, MarketDataProvider>();
@@ -40,6 +43,9 @@ class MarketDataProviderRegistry {
 export const marketDataProviders = new MarketDataProviderRegistry();
 marketDataProviders.register(mockMarketAdapter);
 marketDataProviders.register(binanceSpotAdapter);
+marketDataProviders.register(binanceUsdmFuturesAdapter);
+marketDataProviders.register(bybitLinearAdapter);
+marketDataProviders.register(okxSwapAdapter);
 
 export function registerMarketDataProvider(provider: MarketDataProvider): void {
   marketDataProviders.register(provider);

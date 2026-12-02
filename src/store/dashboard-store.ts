@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import type { MarketSymbol, Timeframe } from "@/features/market/domain/market.types";
 import { isBinanceSupportedSymbol } from "@/features/market/domain/market.types";
-
-export type MarketDataProviderId = "mock" | "binance-spot";
+import type { MarketDataProviderId } from "@/features/market/domain/market-data-provider";
 
 interface DashboardState {
   selectedSymbol: MarketSymbol;

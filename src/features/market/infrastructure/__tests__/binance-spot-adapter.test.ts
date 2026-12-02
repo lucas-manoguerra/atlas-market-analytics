@@ -105,7 +105,7 @@ describe("Binance Spot adapter", () => {
     const adapter = createBinanceSpotAdapter(fetcher);
 
     await expect(adapter.getSnapshot({ symbol: "BTCUSD", timeframe: "1D" }))
-      .rejects.toThrow("Binance returned an invalid last price");
+      .rejects.toThrow("Binance Spot returned an invalid last price");
   });
 
   it("rejects malformed or out-of-order OHLCV payloads", async () => {
@@ -118,7 +118,7 @@ describe("Binance Spot adapter", () => {
     const adapter = createBinanceSpotAdapter(fetcher);
 
     await expect(adapter.getSnapshot({ symbol: "BTCUSD", timeframe: "1D" }))
-      .rejects.toThrow("Binance candles are not in chronological order");
+      .rejects.toThrow("Binance Spot candles are not in chronological order");
   });
 
   it("surfaces rate limits with Retry-After and does not retry automatically", async () => {

@@ -20,12 +20,16 @@ export function formatCurrency(
     return `${currency} ${formatAssetAmount(value, maximumFractionDigits, minimumFractionDigits)}`;
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits,
-    maximumFractionDigits,
-  }).format(value);
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits,
+      maximumFractionDigits,
+    }).format(value);
+  } catch {
+    return `${currency} ${formatAssetAmount(value, maximumFractionDigits, minimumFractionDigits)}`;
+  }
 }
 
 export function formatCompactCurrency(value: number): string {

@@ -2,6 +2,7 @@
 
 import { useDashboardStore } from "@/store/dashboard-store";
 import { MARKET_CATALOG } from "@/features/market/domain/market.types";
+import { getMarketDataProviderOption } from "@/features/market/domain/market-data-provider";
 import { useMarketData } from "@/features/market/hooks/use-market-data";
 import { formatCurrency, formatPercent } from "@/shared/lib/formatters";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Ellipsis, Plus } from "lucide-react";
@@ -11,6 +12,8 @@ export function MarketWatchlist() {
   const providerId = useDashboardStore((state) => state.providerId);
   const setSelectedSymbol = useDashboardStore((state) => state.setSelectedSymbol);
   const { data } = useMarketData();
+  const selectedProvider = getMarketDataProviderOption(providerId);
+  const isPublicProvider = providerId !== "mock";
 
   return (
     <section className="market-watchlist" aria-labelledby="market-watchlist-title">
@@ -35,9 +38,9 @@ export function MarketWatchlist() {
       <div className="market-watchlist-rows">
         {MARKET_CATALOG.map((instrument) => {
           const isSelected = selectedSymbol === instrument.symbol;
-          const selectedSnapshot = data?.symbol === selectedSymbol ? data : undefined;
+          const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId ? data : undefined;
           const liveInstrument = isSelected && selectedSnapshot ? selectedSnapshot : instrument;
-          const isBinanceLive = isSelected && providerId === "binance-spot" && selectedSnapshot !== undefined;
+          const isProviderLive = isSelected && isPublicProvider && selectedSnapshot !== undefined;
           const positive = liveInstrument.changePercent >= 0;
           const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
 
@@ -55,7 +58,7 @@ export function MarketWatchlist() {
               </span>
               <span className="watchlist-symbol-copy">
                 <strong>{liveInstrument.ticker}</strong>
-                <small>{isBinanceLive ? "BINANCE SPOT" : "ATLAS DEMO"}</small>
+                <small>{isProviderLive ? selectedProvider.displayName.toUpperCase() : "ATLAS DEMO"}</small>
               </span>
               <span className="watchlist-last">{formatCurrency(liveInstrument.price, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: instrument.symbol === "EURUSD" ? 4 : 2 }).replace(liveInstrument.quoteCurrency, "").trim()}</span>
               <span className={positive ? "watchlist-percent positive" : "watchlist-percent negative"}>
@@ -76,7 +79,7 @@ export function MarketWatchlist() {
           <button type="button" aria-label="More symbol details"><Ellipsis size={15} /></button>
         </div>
         {MARKET_CATALOG.filter((instrument) => instrument.symbol === selectedSymbol).map((instrument) => {
-          const selectedSnapshot = data?.symbol === selectedSymbol ? data : undefined;
+          const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId ? data : undefined;
           const liveInstrument = selectedSnapshot ?? instrument;
 
           return (
@@ -92,14 +95,14 @@ export function MarketWatchlist() {
                 {formatPercent(liveInstrument.changePercent)} today
               </span>
               <div className="instrument-detail-grid">
-                <div><span>24h Volume</span><strong>{formatCurrency(liveInstrument.volume24h, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: 0 })}</strong></div>
+                <div><span>24h Volume</span><strong>{formatCurrency(liveInstrument.volume24h, { currency: liveInstrument.volumeCurrency, maximumFractionDigits: 0 })}</strong></div>
                 <div><span>Market cap</span><strong>{liveInstrument.marketCap > 0 ? formatCurrency(liveInstrument.marketCap, { currency: liveInstrument.quoteCurrency, maximumFractionDigits: 0 }) : "—"}</strong></div>
               </div>
-              {providerId === "binance-spot" ? (
+              {isPublicProvider ? (
                 <span className="watchlist-data-source-note">
                   {selectedSnapshot
-                    ? `Public spot data · Quote asset ${liveInstrument.quoteCurrency}`
-                    : "Atlas Demo fallback · Connecting to Binance Spot"}
+                    ? `Public ${liveInstrument.productType} data · Quote ${liveInstrument.quoteCurrency} · Volume ${liveInstrument.volumeCurrency}`
+                    : `Atlas Demo fallback · Connecting to ${selectedProvider.displayName}`}
                 </span>
               ) : <span className="watchlist-data-source-note">Atlas Demo data</span>}
             </div>

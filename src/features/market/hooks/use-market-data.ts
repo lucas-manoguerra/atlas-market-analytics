@@ -12,7 +12,7 @@ export function useMarketData() {
   const key = `/api/market?symbol=${selectedSymbol}&timeframe=${timeframe}&provider=${providerId}`;
 
   return useSWR<MarketSnapshot, Error>(key, fetchMarketSnapshot, {
-    refreshInterval: providerId === "binance-spot" ? 15_000 : 30_000,
+    refreshInterval: providerId === "mock" ? 30_000 : 15_000,
     revalidateOnFocus: true,
     keepPreviousData: true,
     shouldRetryOnError: false,

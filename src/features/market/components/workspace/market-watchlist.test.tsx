@@ -10,7 +10,10 @@ vi.mock("@/features/market/hooks/use-market-data", () => ({
       ticker: "BTCUSDT",
       name: "Bitcoin / Tether (USDT)",
       category: "Crypto",
+      productType: "spot",
+      providerId: "binance-spot",
       quoteCurrency: "USDT",
+      volumeCurrency: "USDT",
       price: 59_731.97,
       changePercent: -1.77,
       volume24h: 123_456_789,
@@ -35,7 +38,7 @@ describe("MarketWatchlist live data labels", () => {
     expect(screen.getByText("BTCUSDT")).toBeInTheDocument();
     expect(screen.getByText("BINANCE SPOT")).toBeInTheDocument();
     expect(screen.getAllByText("ATLAS DEMO")).toHaveLength(5);
-    expect(screen.getByText("Public spot data · Quote asset USDT")).toBeInTheDocument();
+    expect(screen.getByText("Public spot data · Quote USDT · Volume USDT")).toBeInTheDocument();
     expect(screen.getByText("USDT 59,731.97")).toBeInTheDocument();
   });
 
@@ -45,7 +48,7 @@ describe("MarketWatchlist live data labels", () => {
     render(<MarketWatchlist />);
 
     expect(screen.getByText("ETHUSD")).toBeInTheDocument();
-    expect(screen.queryByText("Public spot data · Quote asset USDT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Public spot data · Quote USDT · Volume USDT")).not.toBeInTheDocument();
     expect(screen.getByText("Atlas Demo fallback · Connecting to Binance Spot")).toBeInTheDocument();
     expect(screen.getAllByText("ATLAS DEMO")).toHaveLength(6);
   });

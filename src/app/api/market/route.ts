@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isMarketSymbol, isTimeframe } from "@/features/market/domain/market.types";
-import { BinanceSpotApiError } from "@/features/market/infrastructure/binance-spot-adapter";
 import { getMarketDataProvider } from "@/features/market/infrastructure/provider-registry";
+import { MarketDataProviderApiError } from "@/features/market/infrastructure/public-market-data-utils";
 
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
@@ -32,19 +32,22 @@ export async function GET(request: Request): Promise<NextResponse> {
       timeframe: timeframeParam,
     });
 
-    return NextResponse.json(snapshot, {
+    return NextResponse.json({ ...snapshot, providerId: provider.id }, {
       headers: {
         "Cache-Control": "no-store, max-age=0",
         "X-Market-Data-Provider": provider.id,
       },
     });
   } catch (error: unknown) {
-    if (error instanceof BinanceSpotApiError) {
-      const message = error.message;
-      const status = error.upstreamStatus === 429 || error.upstreamStatus === 418 ? 503 : 502;
+    if (error instanceof MarketDataProviderApiError) {
+      const status = error.upstreamStatus === 429 || error.upstreamStatus === 418
+        ? 503
+        : error.upstreamStatus === 422
+          ? 422
+          : 502;
       const headers = error.retryAfter ? { "Retry-After": error.retryAfter } : undefined;
 
-      return NextResponse.json({ error: message }, { status, headers });
+      return NextResponse.json({ error: error.message }, { status, headers });
     }
 
     const message = error instanceof Error ? error.message : "Unknown market data provider error";

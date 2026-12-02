@@ -21,7 +21,13 @@ describe("market data provider registry", () => {
     expect(marketDataProviders.list().map((provider) => provider.id)).toEqual([
       "mock",
       "binance-spot",
+      "binance-usdm-futures",
+      "bybit-linear",
+      "okx-swap",
     ]);
+    expect(marketDataProviders.get("binance-usdm-futures").productTypes).toContain("perpetual");
+    expect(marketDataProviders.get("bybit-linear").productTypes).toContain("perpetual");
+    expect(marketDataProviders.get("okx-swap").productTypes).toContain("perpetual");
   });
 
   it("rejects unknown provider identifiers", () => {

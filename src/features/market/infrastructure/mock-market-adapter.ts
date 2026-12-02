@@ -6,6 +6,7 @@ export const mockMarketAdapter: MarketDataProvider = {
   id: "mock",
   displayName: "Atlas Demo",
   assetClasses: ["crypto", "equities", "forex"],
+  productTypes: ["spot", "equity", "forex"],
   capabilities: ["rest", "historical", "snapshots"],
   supportedSymbols: MARKET_SYMBOLS,
   async getSnapshot({ symbol, timeframe }) {
