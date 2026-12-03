@@ -105,7 +105,20 @@ export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApp
           </nav>
 
           <section className="chart-settings-content" aria-label={`${CATEGORIES.find((category) => category.id === activeCategory)?.label ?? "Settings"} settings`}>
-            {activeCategory === "scales" ? (
+            {activeCategory === "statusLine" ? (
+              <div className="chart-settings-section">
+                <div className="chart-settings-section-heading">
+                  <h3>Status line</h3>
+                  <p>Choose which instrument and market values appear above the chart. Toolbar search and timeframe controls remain available.</p>
+                </div>
+                <label className="chart-settings-check"><input type="checkbox" checked={draft.statusLine.showSymbol} onChange={(event) => update({ ...draft, statusLine: { ...draft.statusLine, showSymbol: event.currentTarget.checked } })} /><span>Symbol and instrument name</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={draft.statusLine.showTimeframe} onChange={(event) => update({ ...draft, statusLine: { ...draft.statusLine, showTimeframe: event.currentTarget.checked } })} /><span>Selected timeframe</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={draft.statusLine.showOhlc} onChange={(event) => update({ ...draft, statusLine: { ...draft.statusLine, showOhlc: event.currentTarget.checked } })} /><span>OHLC values</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={draft.statusLine.showChange} onChange={(event) => update({ ...draft, statusLine: { ...draft.statusLine, showChange: event.currentTarget.checked } })} /><span>Price change percentage</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={draft.statusLine.showVolume} onChange={(event) => update({ ...draft, statusLine: { ...draft.statusLine, showVolume: event.currentTarget.checked } })} /><span>24-hour volume</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={draft.statusLine.showIndicatorValues} onChange={(event) => update({ ...draft, statusLine: { ...draft.statusLine, showIndicatorValues: event.currentTarget.checked } })} /><span>Active indicator values</span></label>
+              </div>
+            ) : activeCategory === "scales" ? (
               <div className="chart-settings-section">
                 <div className="chart-settings-section-heading">
                   <h3>Price scale</h3>

@@ -145,6 +145,17 @@ export function TradingWorkspace() {
   const displayTicker = marketSnapshot?.ticker ?? instrument.ticker;
   const displayName = marketSnapshot?.name ?? instrument.name;
   const quoteCurrency = marketSnapshot?.quoteCurrency ?? instrument.quoteCurrency;
+  const latestCandle = liveCandle ?? marketSnapshot?.candles.at(-1);
+  const indicatorSma20 = useMemo(() => {
+    const candles = marketSnapshot?.candles ?? [];
+    const values = [...candles];
+    if (liveCandle) {
+      if (values.at(-1)?.time === liveCandle.time) values[values.length - 1] = liveCandle;
+      else values.push(liveCandle);
+    }
+    const closes = values.slice(-20);
+    return closes.length === 20 ? closes.reduce((sum, candle) => sum + candle.close, 0) / 20 : undefined;
+  }, [marketSnapshot, liveCandle]);
   const isCryptoAvailable = isBinanceSupportedSymbol(selectedSymbol);
   const isTwelveDataAvailable = (instrument.productType === "equity" || instrument.productType === "etf" || instrument.productType === "commodity") && providerId === "twelve-data";
   const isAlphaVantageAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "alpha-vantage";
@@ -287,24 +298,35 @@ export function TradingWorkspace() {
 
         <section className="terminal-chart-column" aria-label="Chart workspace">
           <div className="terminal-chart-head">
-            <div className="terminal-chart-instrument">
-              <span className={`terminal-chart-coin ${instrument.category.toLowerCase()}`}>{instrument.ticker.slice(0, 1)}</span>
-              <div>
-                <strong>{displayTicker}</strong>
-                <small>{displayName} · {PRODUCT_TYPE_LABELS[marketSnapshot?.productType ?? instrument.productType]}</small>
+            {chartSettings.settings.statusLine.showSymbol ? (
+              <div className="terminal-chart-instrument">
+                <span className={`terminal-chart-coin ${instrument.category.toLowerCase()}`}>{instrument.ticker.slice(0, 1)}</span>
+                <div>
+                  <strong>{displayTicker}</strong>
+                  <small>{displayName} · {PRODUCT_TYPE_LABELS[marketSnapshot?.productType ?? instrument.productType]}</small>
+                  {chartSettings.settings.statusLine.showTimeframe ? <small className="terminal-status-timeframe">{timeframe}</small> : null}
+                </div>
+                <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
               </div>
-              <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
-            </div>
+            ) : chartSettings.settings.statusLine.showTimeframe ? <span className="terminal-status-timeframe">{timeframe}</span> : null}
             <div className="terminal-price-summary">
               <strong>{marketSnapshot || quote || !isPublicProvider ? formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: chartSettings.settings.symbol.precision === "auto" ? selectedSymbol === "EURUSD" ? 4 : 2 : chartSettings.settings.symbol.precision }) : "—"}</strong>
-              <span className={positive ? "positive" : "negative"}>{marketSnapshot || !isPublicProvider ? formatPercent(marketSnapshot?.changePercent ?? instrument.changePercent) : "—"}</span>
+              {chartSettings.settings.statusLine.showChange ? <span className={positive ? "positive" : "negative"}>{marketSnapshot || !isPublicProvider ? formatPercent(marketSnapshot?.changePercent ?? instrument.changePercent) : "—"}</span> : null}
             </div>
-            <div className="terminal-ohlc">
-              <span>O <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.open, chartSettings.settings.symbol.precision)}</b></span>
-              <span>H <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.high, chartSettings.settings.symbol.precision)}</b></span>
-              <span>L <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.low, chartSettings.settings.symbol.precision)}</b></span>
-              <span>C <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.close, chartSettings.settings.symbol.precision)}</b></span>
-            </div>
+            {chartSettings.settings.statusLine.showOhlc ? (
+              <div className="terminal-ohlc">
+                <span>O <b>{formatChartPrice(latestCandle?.open, chartSettings.settings.symbol.precision)}</b></span>
+                <span>H <b>{formatChartPrice(latestCandle?.high, chartSettings.settings.symbol.precision)}</b></span>
+                <span>L <b>{formatChartPrice(latestCandle?.low, chartSettings.settings.symbol.precision)}</b></span>
+                <span>C <b>{formatChartPrice(latestCandle?.close, chartSettings.settings.symbol.precision)}</b></span>
+              </div>
+            ) : null}
+            {chartSettings.settings.statusLine.showVolume ? (
+              <div className="terminal-status-metric"><small>VOL 24H</small><b>{formatCurrency(marketSnapshot?.volume24h ?? instrument.volume24h, { currency: marketSnapshot?.volumeCurrency ?? instrument.volumeCurrency, maximumFractionDigits: 0 })}</b></div>
+            ) : null}
+            {chartSettings.settings.statusLine.showIndicatorValues && showSma ? (
+              <div className="terminal-status-metric"><small>SMA 20</small><b>{formatChartPrice(indicatorSma20, chartSettings.settings.symbol.precision)}</b></div>
+            ) : null}
           </div>
 
           <div className="terminal-chart-stage">
