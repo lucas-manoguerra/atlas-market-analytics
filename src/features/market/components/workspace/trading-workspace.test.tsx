@@ -44,6 +44,8 @@ vi.mock("@/features/market/components/candlestick-chart", () => ({
 
 describe("TradingWorkspace provider selection", () => {
   beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute("data-theme");
     useDashboardStore.setState({
       selectedSymbol: "BTCUSD",
       selectedInstrument: MARKET_CATALOG[0],
@@ -60,6 +62,27 @@ describe("TradingWorkspace provider selection", () => {
     expect(screen.getByText("PUBLIC MARKET DATA")).toBeInTheDocument();
     expect(screen.getAllByText("USDT 59,731.97").length).toBeGreaterThan(0);
     expect(screen.getByText("QUOTE: USDT")).toBeInTheDocument();
+  });
+
+  it("switches the workspace theme and persists the selected appearance", async () => {
+    const user = userEvent.setup();
+    render(<TradingWorkspace />);
+
+    expect(document.querySelector(".trading-terminal")).toHaveAttribute("data-theme", "dark");
+    await user.click(screen.getByRole("button", { name: "Switch to light theme" }));
+    expect(document.querySelector(".trading-terminal")).toHaveAttribute("data-theme", "light");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    expect(localStorage.getItem("atlas.theme")).toBe("light");
+    expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
+  });
+
+  it("restores the saved light theme on a fresh workspace mount", () => {
+    localStorage.setItem("atlas.theme", "light");
+    render(<TradingWorkspace />);
+
+    expect(document.querySelector(".trading-terminal")).toHaveAttribute("data-theme", "light");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
   });
 
   it("opens chart settings from the chart toolbar and closes without applying", async () => {

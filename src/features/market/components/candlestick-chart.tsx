@@ -30,6 +30,7 @@ interface CandlestickChartProps {
   showVolume?: boolean;
   visibleBars?: number;
   settings: ChartSettings;
+  theme?: "dark" | "light";
   onPriceScaleContextMenu?: (position: { x: number; y: number }) => void;
 }
 
@@ -67,6 +68,7 @@ export function CandlestickChart({
   showVolume = true,
   visibleBars,
   settings,
+  theme = "dark",
   onPriceScaleContextMenu,
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -88,23 +90,23 @@ export function CandlestickChart({
       width: container.clientWidth,
       height: Math.max(280, container.clientHeight),
       layout: {
-        background: { type: ColorType.Solid, color: "#131722" },
-        textColor: "#787b86",
+        background: { type: ColorType.Solid, color: theme === "dark" ? "#131722" : "#ffffff" },
+        textColor: theme === "dark" ? "#787b86" : "#667085",
         fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
         fontSize: 11,
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: "rgba(42, 46, 57, 0.72)" },
-        horzLines: { color: "rgba(42, 46, 57, 0.72)" },
+        vertLines: { color: theme === "dark" ? "rgba(42, 46, 57, 0.72)" : "rgba(16, 24, 40, 0.09)" },
+        horzLines: { color: theme === "dark" ? "rgba(42, 46, 57, 0.72)" : "rgba(16, 24, 40, 0.09)" },
       },
       rightPriceScale: {
-        borderColor: "#2a2e39",
+        borderColor: theme === "dark" ? "#2a2e39" : "#e4e7ec",
         scaleMargins: { top: 0.08, bottom: 0.22 },
         entireTextOnly: true,
       },
       timeScale: {
-        borderColor: "#2a2e39",
+        borderColor: theme === "dark" ? "#2a2e39" : "#e4e7ec",
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 5,
@@ -117,13 +119,13 @@ export function CandlestickChart({
           color: "#7584a0",
           width: 1,
           style: 3,
-          labelBackgroundColor: "#363a45",
+          labelBackgroundColor: theme === "dark" ? "#363a45" : "#475467",
         },
         horzLine: {
           color: "#7584a0",
           width: 1,
           style: 3,
-          labelBackgroundColor: "#363a45",
+          labelBackgroundColor: theme === "dark" ? "#363a45" : "#475467",
         },
       },
       localization: {
@@ -207,7 +209,7 @@ export function CandlestickChart({
       smaSeriesRef.current = null;
       volumeSeriesRef.current = null;
     };
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -221,22 +223,22 @@ export function CandlestickChart({
       maximumFractionDigits: precision,
     }).format(price);
     const timeZone = settings.symbol.timeZone;
-    const borderColor = settings.canvas.separators.color;
+    const borderColor = settings.canvas.separators.color === "#2a2e39" && theme === "light" ? "#e4e7ec" : settings.canvas.separators.color;
     chart.applyOptions({
       layout: {
-        background: { type: ColorType.Solid, color: settings.canvas.background.color },
-        textColor: settings.canvas.scaleText.color,
+        background: { type: ColorType.Solid, color: settings.canvas.background.color === "#131722" && theme === "light" ? "#ffffff" : settings.canvas.background.color },
+        textColor: settings.canvas.scaleText.color === "#787b86" && theme === "light" ? "#667085" : settings.canvas.scaleText.color,
         fontSize: settings.canvas.scaleText.fontSize,
       },
       grid: {
         vertLines: {
           visible: settings.scales.grid.vertical,
-          color: settings.canvas.grid.vertical.color,
+          color: settings.canvas.grid.vertical.color === "#2a2e39" && theme === "light" ? "rgba(16, 24, 40, 0.09)" : settings.canvas.grid.vertical.color,
           style: toLineStyle(settings.canvas.grid.vertical.style),
         },
         horzLines: {
           visible: settings.scales.grid.horizontal,
-          color: settings.canvas.grid.horizontal.color,
+          color: settings.canvas.grid.horizontal.color === "#2a2e39" && theme === "light" ? "rgba(16, 24, 40, 0.09)" : settings.canvas.grid.horizontal.color,
           style: toLineStyle(settings.canvas.grid.horizontal.style),
         },
       },
@@ -279,7 +281,7 @@ export function CandlestickChart({
       lastValueVisible: priceScale.showLastValue,
     });
     smaSeriesRef.current?.applyOptions({ priceScaleId: activePriceScale });
-  }, [settings]);
+  }, [settings, theme]);
 
   useEffect(() => {
     if (candles.length === 0) return;

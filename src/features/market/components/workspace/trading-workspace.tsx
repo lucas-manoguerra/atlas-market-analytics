@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -17,6 +17,8 @@ import {
   Settings2,
   SlidersHorizontal,
   Sparkles,
+  Sun,
+  Moon,
   SquareStack,
   Star,
 } from "lucide-react";
@@ -36,6 +38,25 @@ import { ChartSettingsDialog } from "./chart-settings-dialog";
 import { PriceScaleContextMenu } from "./price-scale-context-menu";
 import { useChartSettings } from "@/features/market/hooks/use-chart-settings";
 import type { ChartSettingsCategory } from "@/features/market/domain/chart-settings/chart-settings.types";
+
+type AppTheme = "dark" | "light";
+
+function subscribeToTheme(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("atlas-theme-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("atlas-theme-change", onChange);
+  };
+}
+
+function getThemeSnapshot(): AppTheme {
+  return window.localStorage.getItem("atlas.theme") === "light" ? "light" : "dark";
+}
+
+function getServerThemeSnapshot(): AppTheme {
+  return "dark";
+}
 
 type ChartRange = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "All";
 
@@ -101,7 +122,13 @@ export function TradingWorkspace() {
   const chartSettings = useChartSettings();
   const chartSettingsButtonRef = useRef<HTMLButtonElement>(null);
 
+  const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getServerThemeSnapshot);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
   const [chartRange, setChartRange] = useState<ChartRange>("All");
@@ -175,7 +202,7 @@ export function TradingWorkspace() {
   const isPublicProvider = providerId !== "mock";
 
   return (
-    <main className="trading-terminal">
+    <main className="trading-terminal" data-theme={theme}>
       <header className="terminal-topbar">
         <Link className="terminal-brand" href="/" aria-label="Atlas terminal home">
           <span className="terminal-brand-mark">A</span>
@@ -270,6 +297,16 @@ export function TradingWorkspace() {
           <Link className="terminal-toolbar-button provider-shortcut" href="/providers">
             <span>Providers</span><ChevronDown size={12} />
           </Link>
+          <button
+            type="button"
+            className="terminal-icon-button"
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            aria-pressed={theme === "light"}
+            onClick={() => { window.localStorage.setItem("atlas.theme", theme === "dark" ? "light" : "dark"); window.dispatchEvent(new Event("atlas-theme-change")); }}
+          >
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <button ref={chartSettingsButtonRef} type="button" className="terminal-icon-button" aria-label="Chart settings" title="Chart settings" onClick={() => { setPriceScaleMenuPosition(null); setChartSettingsInitialCategory("canvas"); chartSettings.open(); }}><Settings2 size={16} /></button>
           <button type="button" className="terminal-icon-button" aria-label="Notifications" title="Notifications"><Bell size={16} /></button>
         </div>
@@ -346,6 +383,7 @@ export function TradingWorkspace() {
                 showVolume={showVolume}
                 visibleBars={CHART_RANGES.find((item) => item.id === chartRange)?.bars}
                 settings={chartSettings.settings}
+                theme={theme}
                 onPriceScaleContextMenu={(position) => {
                   const menuWidth = 250;
                   const menuHeight = 470;
