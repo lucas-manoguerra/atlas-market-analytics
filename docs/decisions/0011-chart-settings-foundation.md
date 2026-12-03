@@ -21,6 +21,7 @@ Chart presentation preferences must remain separate from market data, provider c
 ## Consequences
 
 - Settings can be tested without mounting the chart or browser UI.
-- The chart integration layer can translate this stable model into supported Lightweight Charts options in a later delivery stage.
+- Canvas preferences are translated into Lightweight Charts options with `applyOptions`; updating preferences does not recreate the chart instance.
+- The first settings dialog stage exposes only Canvas controls with verified chart behavior. Other categories remain staged until their settings are wired to supported features.
 - A schema change that alters persisted semantics requires a new version and an explicit migration.
 - Browser persistence is local to the current browser profile; cross-device and per-layout sync are intentionally deferred.

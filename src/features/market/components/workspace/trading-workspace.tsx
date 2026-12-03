@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -32,6 +32,8 @@ import { BottomPanel } from "./bottom-panel";
 import { DrawingToolbar, type DrawingTool } from "./drawing-toolbar";
 import { MarketWatchlist } from "./market-watchlist";
 import { SymbolSearchDialog } from "./symbol-search-dialog";
+import { ChartSettingsDialog } from "./chart-settings-dialog";
+import { useChartSettings } from "@/features/market/hooks/use-chart-settings";
 
 type ChartRange = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "All";
 
@@ -86,6 +88,8 @@ export function TradingWorkspace() {
   const setProviderId = useDashboardStore((state) => state.setProviderId);
   const { data, error, isLoading } = useMarketData();
   const { quote, status: streamStatus } = useMarketStream();
+  const chartSettings = useChartSettings();
+  const chartSettingsButtonRef = useRef<HTMLButtonElement>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
@@ -238,7 +242,7 @@ export function TradingWorkspace() {
           <Link className="terminal-toolbar-button provider-shortcut" href="/providers">
             <span>Providers</span><ChevronDown size={12} />
           </Link>
-          <button type="button" className="terminal-icon-button hide-wide" aria-label="Chart settings" title="Chart settings"><Settings2 size={16} /></button>
+          <button ref={chartSettingsButtonRef} type="button" className="terminal-icon-button" aria-label="Chart settings" title="Chart settings" onClick={chartSettings.open}><Settings2 size={16} /></button>
           <button type="button" className="terminal-icon-button" aria-label="Notifications" title="Notifications"><Bell size={16} /></button>
         </div>
       </header>
@@ -302,11 +306,17 @@ export function TradingWorkspace() {
                 showSma={showSma}
                 showVolume={showVolume}
                 visibleBars={CHART_RANGES.find((item) => item.id === chartRange)?.bars}
+                settings={chartSettings.settings}
               />
             ) : null}
-            <div className="chart-provider-watermark">
-              ATLAS <span>·</span> {isPublicProvider ? selectedProvider.displayName.toUpperCase() : "SIMULATED FEED"}
-            </div>
+            {chartSettings.settings.canvas.watermark.visible && chartSettings.settings.canvas.watermark.mode === "atlas" ? (
+              <div
+                className="chart-provider-watermark"
+                style={{ color: chartSettings.settings.canvas.watermark.color, opacity: chartSettings.settings.canvas.watermark.opacity }}
+              >
+                ATLAS <span>·</span> {isPublicProvider ? selectedProvider.displayName.toUpperCase() : "SIMULATED FEED"}
+              </div>
+            ) : null}
           </div>
 
           <div className="terminal-chart-bottomline">
@@ -359,6 +369,21 @@ export function TradingWorkspace() {
       </footer>
 
       {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}
+      {chartSettings.draft ? (
+        <ChartSettingsDialog
+          draft={chartSettings.draft}
+          persistenceWarning={chartSettings.persistenceWarning}
+          onChange={chartSettings.updateDraft}
+          onApply={() => {
+            chartSettings.apply();
+            chartSettingsButtonRef.current?.focus();
+          }}
+          onCancel={() => {
+            chartSettings.cancel();
+            chartSettingsButtonRef.current?.focus();
+          }}
+        />
+      ) : null}
     </main>
   );
 }

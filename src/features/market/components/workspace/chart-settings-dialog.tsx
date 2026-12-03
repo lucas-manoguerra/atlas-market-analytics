@@ -1,0 +1,201 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { ChartSettings } from "../../domain/chart-settings/chart-settings.types";
+
+type SettingsCategory = "symbol" | "statusLine" | "scales" | "canvas" | "trading" | "alerts" | "events";
+
+const CATEGORIES: Array<{ id: SettingsCategory; label: string }> = [
+  { id: "symbol", label: "Symbol" },
+  { id: "statusLine", label: "Status line" },
+  { id: "scales", label: "Scales and lines" },
+  { id: "canvas", label: "Canvas" },
+  { id: "trading", label: "Trading" },
+  { id: "alerts", label: "Alerts" },
+  { id: "events", label: "Events" },
+];
+
+interface ChartSettingsDialogProps {
+  draft: ChartSettings;
+  persistenceWarning: string | null;
+  onChange: (settings: ChartSettings) => void;
+  onApply: () => void;
+  onCancel: () => void;
+}
+
+function updateCanvas(draft: ChartSettings, update: (canvas: ChartSettings["canvas"]) => ChartSettings["canvas"]): ChartSettings {
+  return { ...draft, canvas: update(draft.canvas) };
+}
+
+export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApply, onCancel }: ChartSettingsDialogProps) {
+  const [activeCategory, setActiveCategory] = useState<SettingsCategory>("canvas");
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+  }, []);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onCancel();
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    if (!focusable?.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
+
+  const update = (next: ChartSettings) => onChange(next);
+  const canvas = draft.canvas;
+
+  return (
+    <div className="chart-settings-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onCancel();
+    }}>
+      <div
+        ref={dialogRef}
+        className="chart-settings-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chart-settings-title"
+        onKeyDown={handleKeyDown}
+      >
+        <header className="chart-settings-header">
+          <div>
+            <span className="chart-settings-eyebrow">ATLAS · CHART PREFERENCES</span>
+            <h2 id="chart-settings-title">Chart settings</h2>
+          </div>
+          <button ref={closeButtonRef} type="button" className="chart-settings-close" aria-label="Close chart settings" onClick={onCancel}>×</button>
+        </header>
+
+        <div className="chart-settings-body">
+          <nav className="chart-settings-navigation" aria-label="Chart settings categories">
+            {CATEGORIES.map((category) => (
+              <button
+                key={category.id}
+                type="button"
+                className={activeCategory === category.id ? "active" : ""}
+                aria-current={activeCategory === category.id ? "page" : undefined}
+                onClick={() => setActiveCategory(category.id)}
+              >
+                {category.label}
+              </button>
+            ))}
+          </nav>
+
+          <section className="chart-settings-content" aria-label={`${CATEGORIES.find((category) => category.id === activeCategory)?.label ?? "Settings"} settings`}>
+            {activeCategory === "canvas" ? (
+              <div className="chart-settings-section">
+                <div className="chart-settings-section-heading">
+                  <h3>Background</h3>
+                  <p>Set the drawing area appearance.</p>
+                </div>
+                <label className="chart-settings-field">
+                  <span>Background color</span>
+                  <input type="color" aria-label="Background color" value={canvas.background.color} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, background: { ...current.background, color: event.currentTarget.value } })))} />
+                </label>
+
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Grid</h3>
+                  <p>Control horizontal and vertical guides independently.</p>
+                </div>
+                <div className="chart-settings-grid-row">
+                  <label className="chart-settings-check"><input type="checkbox" checked={draft.scales.grid.horizontal} onChange={(event) => update({ ...draft, scales: { ...draft.scales, grid: { ...draft.scales.grid, horizontal: event.currentTarget.checked } } })} /><span>Horizontal lines</span></label>
+                  <input type="color" aria-label="Horizontal grid color" value={canvas.grid.horizontal.color} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, grid: { ...current.grid, horizontal: { ...current.grid.horizontal, color: event.currentTarget.value } } })))} />
+                  <select aria-label="Horizontal grid line style" value={canvas.grid.horizontal.style} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, grid: { ...current.grid, horizontal: { ...current.grid.horizontal, style: event.currentTarget.value as typeof current.grid.horizontal.style } } })))}>
+                    <option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>
+                  </select>
+                </div>
+                <div className="chart-settings-grid-row">
+                  <label className="chart-settings-check"><input type="checkbox" checked={draft.scales.grid.vertical} onChange={(event) => update({ ...draft, scales: { ...draft.scales, grid: { ...draft.scales.grid, vertical: event.currentTarget.checked } } })} /><span>Vertical lines</span></label>
+                  <input type="color" aria-label="Vertical grid color" value={canvas.grid.vertical.color} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, grid: { ...current.grid, vertical: { ...current.grid.vertical, color: event.currentTarget.value } } })))} />
+                  <select aria-label="Vertical grid line style" value={canvas.grid.vertical.style} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, grid: { ...current.grid, vertical: { ...current.grid.vertical, style: event.currentTarget.value as typeof current.grid.vertical.style } } })))}>
+                    <option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>
+                  </select>
+                </div>
+
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Scale labels</h3>
+                  <p>Text shown on the price and time scales.</p>
+                </div>
+                <label className="chart-settings-field">
+                  <span>Text color</span>
+                  <input type="color" aria-label="Scale text color" value={canvas.scaleText.color} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, scaleText: { ...current.scaleText, color: event.currentTarget.value } })))} />
+                </label>
+                <label className="chart-settings-field">
+                  <span>Font size</span>
+                  <div className="chart-settings-number"><input type="number" aria-label="Scale font size" min={8} max={18} step={1} value={canvas.scaleText.fontSize} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, scaleText: { ...current.scaleText, fontSize: Number(event.currentTarget.value) } })))} /><span>px</span></div>
+                </label>
+
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Separators</h3>
+                  <p>Border between the chart and its scales.</p>
+                </div>
+                <label className="chart-settings-field">
+                  <span>Separator color</span>
+                  <input type="color" aria-label="Separator color" value={canvas.separators.color} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, separators: { ...current.separators, color: event.currentTarget.value } })))} />
+                </label>
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Watermark</h3>
+                  <p>Control the Atlas/provider mark over the chart.</p>
+                </div>
+                <label className="chart-settings-check"><input type="checkbox" checked={canvas.watermark.visible && canvas.watermark.mode === "atlas"} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, watermark: { ...current.watermark, visible: event.currentTarget.checked, mode: event.currentTarget.checked ? "atlas" : "none" } })))} /><span>Show watermark</span></label>
+                <label className="chart-settings-field">
+                  <span>Watermark color</span>
+                  <input type="color" aria-label="Watermark color" disabled={!canvas.watermark.visible} value={canvas.watermark.color} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, watermark: { ...current.watermark, color: event.currentTarget.value } })))} />
+                </label>
+                <label className="chart-settings-field">
+                  <span>Opacity</span>
+                  <div className="chart-settings-number"><input type="number" aria-label="Watermark opacity" min={0} max={1} step={0.05} disabled={!canvas.watermark.visible} value={canvas.watermark.opacity} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, watermark: { ...current.watermark, opacity: Number(event.currentTarget.value) } })))} /><span>0–1</span></div>
+                </label>
+
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Chart margins</h3>
+                  <p>Reserve space above and below the plotted data.</p>
+                </div>
+                <label className="chart-settings-field">
+                  <span>Top margin</span>
+                  <div className="chart-settings-number"><input type="number" aria-label="Top margin" min={2} max={40} step={1} value={Math.round(canvas.margins.top * 100)} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, margins: { ...current.margins, top: Number(event.currentTarget.value) / 100 } })))} /><span>%</span></div>
+                </label>
+                <label className="chart-settings-field">
+                  <span>Bottom margin</span>
+                  <div className="chart-settings-number"><input type="number" aria-label="Bottom margin" min={0} max={40} step={1} value={Math.round(canvas.margins.bottom * 100)} onChange={(event) => update(updateCanvas(draft, (current) => ({ ...current, margins: { ...current.margins, bottom: Number(event.currentTarget.value) / 100 } })))} /><span>%</span></div>
+                </label>
+              </div>
+            ) : (
+              <div className="chart-settings-placeholder">
+                <h3>{CATEGORIES.find((category) => category.id === activeCategory)?.label}</h3>
+                <p>This category will be enabled in a later configuration stage. Atlas will only expose controls connected to real chart capabilities.</p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {persistenceWarning ? <p className="chart-settings-warning" role="status">{persistenceWarning}</p> : null}
+        <footer className="chart-settings-footer">
+          <button type="button" className="chart-settings-cancel" onClick={onCancel}>Cancel</button>
+          <button type="button" className="chart-settings-apply" onClick={onApply}>Apply</button>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -60,6 +60,18 @@ describe("TradingWorkspace provider selection", () => {
     expect(screen.getByText("QUOTE: USDT")).toBeInTheDocument();
   });
 
+  it("opens chart settings from the chart toolbar and closes without applying", async () => {
+    const user = userEvent.setup();
+    render(<TradingWorkspace />);
+
+    const settingsButton = screen.getByRole("button", { name: "Chart settings" });
+    await user.click(settingsButton);
+    expect(screen.getByRole("dialog", { name: "Chart settings" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Chart settings" })).not.toBeInTheDocument();
+    expect(settingsButton).toHaveFocus();
+  });
+
   it("allows switching to the deterministic Atlas Demo feed", async () => {
     const user = userEvent.setup();
     render(<TradingWorkspace />);
