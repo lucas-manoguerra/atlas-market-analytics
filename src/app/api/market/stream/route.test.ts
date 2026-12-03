@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
-import { createMarketStreamResponse } from "@/features/market/infrastructure/market-stream";
+import { createMarketStreamResponse, createMultiMarketStreamResponse } from "@/features/market/infrastructure/market-stream";
 
 vi.mock("@/features/market/infrastructure/market-stream", () => ({
   createMarketStreamResponse: vi.fn(() => new Response(": stream connected\n\n", {
+    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" },
+  })),
+  createMultiMarketStreamResponse: vi.fn(() => new Response(": multi stream connected\n\n", {
     headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" },
   })),
 }));
@@ -32,6 +35,33 @@ describe("GET /api/market/stream", () => {
   it("rejects unsupported providers and non-CFD instruments", async () => {
     expect((await GET(request("provider=binance-spot&productType=spot&symbol=BTCUSDT"))).status).toBe(400);
     expect((await GET(request("provider=capital-com&productType=equity&symbol=AAPL"))).status).toBe(400);
+  });
+
+  it("opens all four public Spot exchange streams concurrently for one instrument", async () => {
+    const response = GET(request("providers=binance-spot%2Cbybit-spot%2Cokx-spot%2Cbingx-spot&productType=spot&baseAsset=BTC&quoteAsset=USDT"));
+    expect(response.headers.get("Content-Type")).toContain("text/event-stream");
+    expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
+      { providerId: "binance-spot", productType: "spot", symbol: "BTCUSDT" },
+      { providerId: "bybit-spot", productType: "spot", symbol: "BTCUSDT" },
+      { providerId: "okx-spot", productType: "spot", symbol: "BTC-USDT" },
+      { providerId: "bingx-spot", productType: "spot", symbol: "BTC-USDT" },
+    ]);
+  });
+
+  it("opens all four public perpetual exchange streams concurrently", async () => {
+    GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cokx-swap%2Cbingx-swap&productType=perpetual&baseAsset=ETH&quoteAsset=USDT"));
+    expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
+      { providerId: "binance-usdm-futures", productType: "perpetual", symbol: "ETHUSDT" },
+      { providerId: "bybit-linear", productType: "perpetual", symbol: "ETHUSDT" },
+      { providerId: "okx-swap", productType: "perpetual", symbol: "ETH-USDT-SWAP" },
+      { providerId: "bingx-swap", productType: "perpetual", symbol: "ETH-USDT" },
+    ]);
+  });
+
+  it("rejects unapproved providers, malformed assets and excessive socket fan-out", async () => {
+    expect(GET(request("providers=capital-com&productType=spot&baseAsset=BTC&quoteAsset=USDT")).status).toBe(400);
+    expect(GET(request("providers=binance-spot&productType=spot&baseAsset=BTC%26ETH&quoteAsset=USDT")).status).toBe(400);
+    expect(GET(request("providers=binance-spot%2Cbybit-spot%2Cokx-spot%2Cbingx-spot%2Cunsupported&productType=spot&baseAsset=BTC&quoteAsset=USDT")).status).toBe(400);
   });
 
   it("rejects malformed provider-native symbols", async () => {

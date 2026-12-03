@@ -729,6 +729,15 @@ a { color: inherit; text-decoration: none; }
   font-size: 8px !important;
   letter-spacing: .04em;
 }
+.watchlist-stream-venues { display: grid; gap: 5px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--tv-border); }
+.watchlist-stream-venues > strong { color: #79808e; font-size: 8px; font-weight: 650; letter-spacing: .08em; }
+.watchlist-stream-venues > div { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 7px; min-width: 0; }
+.watchlist-stream-venues > div > span { overflow: hidden; color: #aeb4c0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.watchlist-stream-venues b { color: #d5d9e1; font-size: 9px; font-variant-numeric: tabular-nums; }
+.watchlist-stream-venues i { color: #8b929f; font-size: 7px; font-style: normal; font-weight: 700; }
+.watchlist-stream-venues i.live { color: #21c58e; }
+.watchlist-stream-venues i.pending { color: #e0a84b; }
+
 .watchlist-data-source-note {
   color: #82a9ed;
   font-size: 8px;

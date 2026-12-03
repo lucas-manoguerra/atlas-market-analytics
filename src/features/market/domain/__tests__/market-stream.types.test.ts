@@ -46,6 +46,8 @@ describe("market stream domain", () => {
 
   it("validates stream quotes before applying them", () => {
     expect(isMarketStreamQuote(quote)).toBe(true);
+    expect(isMarketStreamQuote({ ...quote, providerId: "binance-spot", symbol: "BTCUSDT" })).toBe(true);
+    expect(isMarketStreamQuote({ ...quote, providerId: "bingx-swap", symbol: "BTC-USDT" })).toBe(true);
     expect(isMarketStreamQuote({ ...quote, ask: 100 })).toBe(false);
     expect(isMarketStreamQuote({ ...quote, providerId: "unknown" })).toBe(false);
   });

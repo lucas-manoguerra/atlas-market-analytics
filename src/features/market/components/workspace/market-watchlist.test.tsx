@@ -5,9 +5,9 @@ import { useDashboardStore } from "@/store/dashboard-store";
 import { MARKET_CATALOG } from "@/features/market/domain/market.types";
 import type { MarketStreamQuote } from "@/features/market/domain/market-stream.types";
 
-type StreamState = { quote: MarketStreamQuote | null; status: "disabled" | "connecting" | "live" | "reconnecting" | "error"; error: string | null };
+type StreamState = { quote: MarketStreamQuote | null; quotes: MarketStreamQuote[]; providerStatuses: Partial<Record<string, "connecting" | "live" | "reconnecting" | "error">>; status: "disabled" | "connecting" | "live" | "reconnecting" | "error"; error: string | null };
 
-const { useMarketStreamMock } = vi.hoisted(() => ({ useMarketStreamMock: vi.fn<() => StreamState>(() => ({ quote: null, status: "disabled", error: null })) }));
+const { useMarketStreamMock } = vi.hoisted(() => ({ useMarketStreamMock: vi.fn<() => StreamState>(() => ({ quote: null, quotes: [], providerStatuses: {}, status: "disabled", error: null })) }));
 vi.mock("@/features/market/hooks/use-market-stream", () => ({ useMarketStream: useMarketStreamMock }));
 
 vi.mock("@/features/market/hooks/use-market-data", () => ({
@@ -32,7 +32,7 @@ vi.mock("@/features/market/hooks/use-market-data", () => ({
 
 describe("MarketWatchlist live data labels", () => {
   beforeEach(() => {
-    useMarketStreamMock.mockReturnValue({ quote: null, status: "disabled", error: null });
+    useMarketStreamMock.mockReturnValue({ quote: null, quotes: [], providerStatuses: {}, status: "disabled", error: null });
     useDashboardStore.setState({
       selectedSymbol: "BTCUSD",
       selectedInstrument: MARKET_CATALOG[0],
@@ -76,6 +76,11 @@ describe("MarketWatchlist live data labels", () => {
       providerId: "capital-com",
     });
     useMarketStreamMock.mockReturnValue({
+      quotes: [{
+        providerId: "capital-com", symbol: "AAPL_CFD", bid: 202, ask: 204,
+        price: 203, timestamp: 1_796_169_600_000,
+      }],
+      providerStatuses: { "capital-com": "live" },
       quote: {
         providerId: "capital-com", symbol: "AAPL_CFD", bid: 202, ask: 204,
         price: 203, timestamp: 1_796_169_600_000,
@@ -91,6 +96,35 @@ describe("MarketWatchlist live data labels", () => {
     expect(screen.queryByText("Awaiting Capital.com · No live snapshot for this instrument")).not.toBeInTheDocument();
   });
 
+
+  it("shows simultaneous realtime quotes from all four exchanges for a crypto instrument", () => {
+    const instrument = {
+      symbol: "BTCUSD", ticker: "BTC-USDT", name: "BTC / USDT", category: "Crypto" as const,
+      productType: "spot" as const, quoteCurrency: "USDT", volumeCurrency: "USDT",
+      price: 0, changePercent: 0, volume24h: 0, marketCap: 0,
+      exchange: "BINANCE", providerSymbol: "BTCUSDT", baseAsset: "BTC", quoteAsset: "USDT",
+    };
+    useDashboardStore.setState({ selectedSymbol: "BTCUSD", selectedInstrument: instrument, providerId: "binance-spot" });
+    const providers = ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"] as const;
+    const quotes = providers.map((providerId, index) => ({
+      providerId, symbol: providerId === "okx-spot" || providerId === "bingx-spot" ? "BTC-USDT" : "BTCUSDT",
+      bid: 100 + index, ask: 102 + index, price: 101 + index, timestamp: 1_796_169_600_000,
+    }));
+    useMarketStreamMock.mockReturnValue({
+      quote: quotes[0] ?? null, quotes,
+      providerStatuses: Object.fromEntries(providers.map((id) => [id, "live"])),
+      status: "live", error: null,
+    });
+
+    render(<MarketWatchlist />);
+
+    expect(screen.getByText("REALTIME EXCHANGES")).toBeInTheDocument();
+    expect(screen.getAllByText("LIVE")).toHaveLength(4);
+    expect(screen.getByText("Binance Spot")).toBeInTheDocument();
+    expect(screen.getByText("Bybit Spot")).toBeInTheDocument();
+    expect(screen.getByText("OKX Spot")).toBeInTheDocument();
+    expect(screen.getByText("BingX Spot")).toBeInTheDocument();
+  });
 
   it("shows Google Finance and Yahoo Finance as external references for equities", () => {
     useDashboardStore.setState({

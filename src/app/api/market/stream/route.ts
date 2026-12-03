@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isMarketProductType, isMarketSymbol } from "@/features/market/domain/market.types";
 import type { MarketStreamRequest } from "@/features/market/infrastructure/market-stream";
-import { createMarketStreamResponse } from "@/features/market/infrastructure/market-stream";
+import { createMarketStreamResponse, createMultiMarketStreamResponse } from "@/features/market/infrastructure/market-stream";
+import type { CryptoStreamingProviderId } from "@/features/market/infrastructure/exchange-market-stream";
 import { getCapitalComCredentials } from "@/features/market/infrastructure/capital-com-client";
 import { getOandaV20Credentials } from "@/features/market/infrastructure/oanda-v20-client";
 
@@ -19,6 +20,32 @@ export function GET(request: Request): Response {
   }
 
   const { searchParams } = new URL(request.url);
+  const providersParam = searchParams.get("providers");
+  if (providersParam) {
+    const productType = searchParams.get("productType");
+    const baseAsset = searchParams.get("baseAsset")?.toUpperCase() ?? "";
+    const quoteAsset = searchParams.get("quoteAsset")?.toUpperCase() ?? "";
+    const allowedProviders: readonly CryptoStreamingProviderId[] = productType === "spot"
+      ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"]
+      : productType === "perpetual"
+        ? ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"]
+        : [];
+    const providers = [...new Set(providersParam.split(","))];
+    if (!allowedProviders.length || !/^[A-Z0-9]{2,20}$/.test(baseAsset) || !/^[A-Z0-9]{2,12}$/.test(quoteAsset) ||
+      providers.length === 0 || providers.length > 4 || providers.some((provider) => !allowedProviders.includes(provider as CryptoStreamingProviderId))) {
+      return NextResponse.json({ error: "Invalid public exchange market stream subscription" }, { status: 400 });
+    }
+    const subscriptions: MarketStreamRequest[] = providers.map((provider) => {
+      const providerId = provider as CryptoStreamingProviderId;
+      const pair = `${baseAsset}-${quoteAsset}`;
+      const symbol = providerId.startsWith("okx-")
+        ? productType === "perpetual" ? `${pair}-SWAP` : pair
+        : providerId.startsWith("bingx-") ? pair : `${baseAsset}${quoteAsset}`;
+      return { providerId, productType: productType as "spot" | "perpetual", symbol };
+    });
+    return createMultiMarketStreamResponse(subscriptions);
+  }
+
   const providerId = searchParams.get("provider");
   const productType = searchParams.get("productType");
   const symbol = searchParams.get("providerSymbol") ?? searchParams.get("symbol");
