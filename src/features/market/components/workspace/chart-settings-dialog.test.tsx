@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,10 +14,39 @@ describe("ChartSettingsDialog", () => {
     const navigation = screen.getByRole("navigation", { name: "Chart settings categories" });
     expect(within(navigation).getAllByRole("button")).toHaveLength(7);
     await user.click(within(navigation).getByRole("button", { name: "Symbol" }));
-    expect(screen.getByText(/This category will be enabled in a later configuration stage/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Candles" })).toBeInTheDocument();
     await user.click(within(navigation).getByRole("button", { name: "Canvas" }));
     expect(screen.getByRole("dialog", { name: "Chart settings" })).toBeInTheDocument();
     expect(screen.getByLabelText("Background color")).toBeInTheDocument();
+  });
+
+  it("exposes symbol candle styling, precision and timezone controls without faking data adjustments", async () => {
+    const user = userEvent.setup();
+    const settings = createDefaultChartSettings();
+    const onChange = vi.fn();
+    function StatefulDialog() {
+      const [draft, setDraft] = useState(settings);
+      return <ChartSettingsDialog draft={draft} persistenceWarning={null} onChange={(next) => { onChange(next); setDraft(next); }} onApply={vi.fn()} onCancel={vi.fn()} />;
+    }
+    render(<StatefulDialog />);
+    await user.click(screen.getByRole("button", { name: "Symbol" }));
+
+    expect(screen.getByRole("checkbox", { name: "Color bars based on previous close" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Body bullish color")).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Customize body" }));
+    fireEvent.change(screen.getByLabelText("Body bullish color"), { target: { value: "#123456" } });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      symbol: expect.objectContaining({ candles: expect.objectContaining({ body: expect.objectContaining({ enabled: true, colors: { up: "#123456", down: "#f23645" } }) }) }),
+    }));
+    expect(screen.getByRole("checkbox", { name: "Use settlement as daily close" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Adjust for contract changes" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Price precision" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Chart time zone" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Price precision" }), "4");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ symbol: expect.objectContaining({ precision: 4 }) }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Chart time zone" }), "America/New_York");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ symbol: expect.objectContaining({ timeZone: "America/New_York" }) }));
   });
 
   it("emits real canvas setting changes and exposes apply/cancel actions", async () => {

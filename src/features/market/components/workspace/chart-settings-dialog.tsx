@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ChartSettings } from "../../domain/chart-settings/chart-settings.types";
+import { getChartTimeZones } from "../chart-time-formatters";
+
+const AVAILABLE_TIME_ZONES = getChartTimeZones();
 
 type SettingsCategory = "symbol" | "statusLine" | "scales" | "canvas" | "trading" | "alerts" | "events";
 
@@ -61,6 +64,8 @@ export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApp
 
   const update = (next: ChartSettings) => onChange(next);
   const canvas = draft.canvas;
+  const timeZones = [...AVAILABLE_TIME_ZONES];
+  if (!timeZones.includes(draft.symbol.timeZone)) timeZones.unshift(draft.symbol.timeZone);
 
   return (
     <div className="chart-settings-backdrop" onMouseDown={(event) => {
@@ -98,7 +103,69 @@ export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApp
           </nav>
 
           <section className="chart-settings-content" aria-label={`${CATEGORIES.find((category) => category.id === activeCategory)?.label ?? "Settings"} settings`}>
-            {activeCategory === "canvas" ? (
+            {activeCategory === "symbol" ? (
+              <div className="chart-settings-section">
+                <div className="chart-settings-section-heading">
+                  <h3>Candles</h3>
+                  <p>Customize candle colors without changing provider OHLC values.</p>
+                </div>
+                <label className="chart-settings-check">
+                  <input type="checkbox" checked={draft.symbol.colorBarsByPreviousClose} onChange={(event) => update({ ...draft, symbol: { ...draft.symbol, colorBarsByPreviousClose: event.currentTarget.checked } })} />
+                  <span>Color bars based on previous close</span>
+                </label>
+                {(["body", "borders", "wicks"] as const).map((element) => {
+                  const label = element === "body" ? "Body" : element === "borders" ? "Borders" : "Wicks";
+                  const value = draft.symbol.candles[element];
+                  return (
+                    <div className="chart-settings-symbol-element" key={element}>
+                      <label className="chart-settings-check">
+                        <input type="checkbox" checked={value.enabled} onChange={(event) => update({ ...draft, symbol: { ...draft.symbol, candles: { ...draft.symbol.candles, [element]: { ...value, enabled: event.currentTarget.checked } } } })} />
+                        <span>Customize {label.toLowerCase()}</span>
+                      </label>
+                      <label className="chart-settings-field">
+                        <span>{label} · bullish</span>
+                        <input type="color" aria-label={`${label} bullish color`} disabled={!value.enabled} value={value.colors.up} onChange={(event) => update({ ...draft, symbol: { ...draft.symbol, candles: { ...draft.symbol.candles, [element]: { ...value, colors: { ...value.colors, up: event.currentTarget.value } } } } })} />
+                      </label>
+                      <label className="chart-settings-field">
+                        <span>{label} · bearish</span>
+                        <input type="color" aria-label={`${label} bearish color`} disabled={!value.enabled} value={value.colors.down} onChange={(event) => update({ ...draft, symbol: { ...draft.symbol, candles: { ...draft.symbol.candles, [element]: { ...value, colors: { ...value.colors, down: event.currentTarget.value } } } } })} />
+                      </label>
+                    </div>
+                  );
+                })}
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Data adjustments</h3>
+                  <p>Unavailable until the selected provider supplies settlement and contract-continuity metadata.</p>
+                </div>
+                <label className="chart-settings-check" title="Settlement prices are not exposed by the current chart data contract.">
+                  <input type="checkbox" checked={draft.symbol.dataAdjustments.useSettlementAsDailyClose} disabled />
+                  <span>Use settlement as daily close</span>
+                </label>
+                <label className="chart-settings-check" title="Contract adjustment requires validated historical contract mapping.">
+                  <input type="checkbox" checked={draft.symbol.dataAdjustments.adjustContractChanges} disabled />
+                  <span>Adjust for contract changes</span>
+                </label>
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading">
+                  <h3>Format</h3>
+                  <p>Change displayed price precision and chart time labels only.</p>
+                </div>
+                <label className="chart-settings-field">
+                  <span>Precision</span>
+                  <select aria-label="Price precision" value={draft.symbol.precision === "auto" ? "auto" : String(draft.symbol.precision)} onChange={(event) => update({ ...draft, symbol: { ...draft.symbol, precision: event.currentTarget.value === "auto" ? "auto" : Number(event.currentTarget.value) } })}>
+                    <option value="auto">Default / Auto</option>
+                    {Array.from({ length: 13 }, (_, precision) => <option key={precision} value={precision}>{precision} decimal places</option>)}
+                  </select>
+                </label>
+                <label className="chart-settings-field">
+                  <span>Time zone</span>
+                  <select aria-label="Chart time zone" value={draft.symbol.timeZone} onChange={(event) => update({ ...draft, symbol: { ...draft.symbol, timeZone: event.currentTarget.value } })}>
+                    {timeZones.map((timeZone) => <option key={timeZone} value={timeZone}>{timeZone}</option>)}
+                  </select>
+                </label>
+              </div>
+            ) : activeCategory === "canvas" ? (
               <div className="chart-settings-section">
                 <div className="chart-settings-section-heading">
                   <h3>Background</h3>

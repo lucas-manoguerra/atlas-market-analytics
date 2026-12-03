@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -11,10 +11,13 @@ import {
   PriceScaleMode,
   type IChartApi,
   type ISeriesApi,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { Candle } from "@/features/market/domain/market.types";
 import type { ChartSettings } from "@/features/market/domain/chart-settings/chart-settings.types";
+import { createCandlestickData, createCandlestickPoint, previousCloseForLiveCandle, type CandlestickStyleSettings } from "./chart-candle-styles";
+import { formatChartTick, formatChartTime } from "./chart-time-formatters";
 
 export type ChartMode = "candles" | "line";
 
@@ -70,6 +73,10 @@ export function CandlestickChart({
   const lineSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const smaSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const candleStyleSettings = useMemo<CandlestickStyleSettings>(() => ({
+    candles: settings.symbol.candles,
+    colorBarsByPreviousClose: settings.symbol.colorBarsByPreviousClose,
+  }), [settings.symbol.candles, settings.symbol.colorBarsByPreviousClose]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -206,6 +213,12 @@ export function CandlestickChart({
 
     const priceScale = settings.scales.price;
     const activePriceScale = priceScale.position;
+    const precision = settings.symbol.precision;
+    const priceFormatter = precision === "auto" ? null : (price: number) => new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: precision,
+      maximumFractionDigits: precision,
+    }).format(price);
+    const timeZone = settings.symbol.timeZone;
     const borderColor = settings.canvas.separators.color;
     chart.applyOptions({
       layout: {
@@ -237,6 +250,12 @@ export function CandlestickChart({
         visible: settings.scales.time.visible,
         timeVisible: settings.scales.time.showTime,
         borderColor,
+        tickMarkFormatter: (time: Time) => formatChartTick(time, timeZone),
+      },
+      localization: {
+        locale: "en-US",
+        timeFormatter: (time: Time) => formatChartTime(time, timeZone),
+        priceFormatter,
       },
     });
     chart.priceScale(activePriceScale).applyOptions({
@@ -263,13 +282,9 @@ export function CandlestickChart({
   useEffect(() => {
     if (candles.length === 0) return;
 
-    const candleData = candles.map((candle) => ({
-      time: candle.time as UTCTimestamp,
-      open: candle.open,
-      high: candle.high,
-      low: candle.low,
-      close: candle.close,
-    }));
+    const timeScale = chartRef.current?.timeScale();
+    const previousRange = timeScale?.getVisibleLogicalRange() ?? null;
+    const candleData = createCandlestickData(candles, candleStyleSettings);
     const lineData = candles.map((candle) => ({
       time: candle.time as UTCTimestamp,
       value: candle.close,
@@ -286,29 +301,25 @@ export function CandlestickChart({
     lineSeriesRef.current?.setData(lineData);
     smaSeriesRef.current?.setData(calculateSma(candles, 20));
     volumeSeriesRef.current?.setData(volumeData);
-    const timeScale = chartRef.current?.timeScale();
-    if (timeScale && visibleBars) {
+    if (timeScale && previousRange) {
+      timeScale.setVisibleLogicalRange(previousRange);
+    } else if (timeScale && visibleBars) {
       const lastIndex = candles.length - 1;
-      timeScale.setVisibleLogicalRange({
-        from: Math.max(0, lastIndex - visibleBars + 1),
-        to: lastIndex,
-      });
+      timeScale.setVisibleLogicalRange({ from: Math.max(0, lastIndex - visibleBars + 1), to: lastIndex });
     } else {
       timeScale?.fitContent();
     }
-  }, [candles, visibleBars]);
+  }, [candles, visibleBars, candleStyleSettings]);
 
   useEffect(() => {
     if (!liveCandle || candles.length === 0) return;
     const latestHistorical = candles[candles.length - 1];
     if (!latestHistorical || liveCandle.time < latestHistorical.time) return;
-    candleSeriesRef.current?.update({
-      time: liveCandle.time as UTCTimestamp,
-      open: liveCandle.open,
-      high: liveCandle.high,
-      low: liveCandle.low,
-      close: liveCandle.close,
-    });
+    candleSeriesRef.current?.update(createCandlestickPoint(
+      liveCandle,
+      candleStyleSettings,
+      previousCloseForLiveCandle(candles, liveCandle),
+    ));
     lineSeriesRef.current?.update({ time: liveCandle.time as UTCTimestamp, value: liveCandle.close });
     volumeSeriesRef.current?.update({
       time: liveCandle.time as UTCTimestamp,
@@ -320,7 +331,7 @@ export function CandlestickChart({
     const smaInput = [...candles.slice(-19), liveCandle];
     const latestSma = calculateSma(smaInput, 20).at(-1);
     if (latestSma) smaSeriesRef.current?.update(latestSma);
-  }, [candles, liveCandle]);
+  }, [candles, liveCandle, candleStyleSettings]);
 
   useEffect(() => {
     candleSeriesRef.current?.applyOptions({ visible: mode === "candles" });
