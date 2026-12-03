@@ -36,6 +36,14 @@ describe("SymbolSearchDialog", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it("prefills the active provider and symbol and focuses the search input when opened", async () => {
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+
+    const input = screen.getByRole("textbox", { name: "Search symbol or exchange" });
+    expect(input).toHaveValue("BINANCE-SPOT:BTCUSD");
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
   it("loads public directory results and selects a connected provider instrument", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

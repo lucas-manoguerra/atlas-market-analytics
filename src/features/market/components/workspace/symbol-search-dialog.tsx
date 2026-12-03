@@ -76,7 +76,11 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
     isOpen: true,
     onOpenChange: (isOpen) => { if (!isOpen) onClose(); },
   });
-  const [query, setQuery] = useState("BTC");
+  const selectedInstrument = useDashboardStore((state) => state.selectedInstrument);
+  const providerId = useDashboardStore((state) => state.providerId);
+  const [query, setQuery] = useState(() =>
+    `${selectedInstrument.exchange ?? providerId.toUpperCase()}:${selectedInstrument.ticker}`,
+  );
   const [category, setCategory] = useState("ALL");
   const [results, setResults] = useState<SymbolSearchResult[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -191,13 +195,14 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
               <InputGroup
                 aria-label="Search symbol or exchange"
                 variant="secondary"
-                className="mx-[13px] my-[10px] h-[42px] w-auto shrink-0 rounded-[11px] border-[#424957] bg-[#131722] text-[#858b98] shadow-none focus-within:border-[#2962ff] light:border-[#d0d5dd] light:bg-white light:text-[#667085]"
+                className="mx-[13px] my-[10px] h-[42px] w-auto shrink-0 rounded-[11px] border-[#424957] bg-[#131722] text-[#858b98] shadow-none focus-within:border-[#424957] focus-within:ring-0 focus-within:outline-none light:border-[#d0d5dd] light:bg-white light:text-[#667085] light:focus-within:border-[#d0d5dd]"
               >
                 <InputGroup.Prefix className="border-0 px-[10px] text-[#858b98] light:text-[#667085]">
                   <Search size={16} aria-hidden="true" />
                 </InputGroup.Prefix>
                 <InputGroup.Input
                   ref={inputRef}
+                  autoFocus
                   aria-label="Search symbol or exchange"
                   value={query}
                   onChange={(event) => setQuery(event.currentTarget.value.toLocaleUpperCase())}
