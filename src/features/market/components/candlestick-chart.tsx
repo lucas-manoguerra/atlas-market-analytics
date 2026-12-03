@@ -7,11 +7,14 @@ import {
   createChart,
   HistogramSeries,
   LineSeries,
+  LineStyle,
+  PriceScaleMode,
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { Candle } from "@/features/market/domain/market.types";
+import type { ChartSettings } from "@/features/market/domain/chart-settings/chart-settings.types";
 
 export type ChartMode = "candles" | "line";
 
@@ -23,6 +26,21 @@ interface CandlestickChartProps {
   showSma?: boolean;
   showVolume?: boolean;
   visibleBars?: number;
+  settings: ChartSettings;
+}
+
+
+function toLineStyle(style: ChartSettings["canvas"]["grid"]["horizontal"]["style"]): LineStyle {
+  if (style === "dashed") return LineStyle.Dashed;
+  if (style === "dotted") return LineStyle.Dotted;
+  return LineStyle.Solid;
+}
+
+function toPriceScaleMode(mode: ChartSettings["scales"]["price"]["mode"]): PriceScaleMode {
+  if (mode === "percentage") return PriceScaleMode.Percentage;
+  if (mode === "indexed-to-100") return PriceScaleMode.IndexedTo100;
+  if (mode === "logarithmic") return PriceScaleMode.Logarithmic;
+  return PriceScaleMode.Normal;
 }
 
 function calculateSma(candles: readonly Candle[], period: number) {
@@ -44,6 +62,7 @@ export function CandlestickChart({
   showSma = false,
   showVolume = true,
   visibleBars,
+  settings,
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -180,6 +199,66 @@ export function CandlestickChart({
       volumeSeriesRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    const priceScale = settings.scales.price;
+    const activePriceScale = priceScale.position;
+    const borderColor = settings.canvas.separators.color;
+    chart.applyOptions({
+      layout: {
+        background: { type: ColorType.Solid, color: settings.canvas.background.color },
+        textColor: settings.canvas.scaleText.color,
+        fontSize: settings.canvas.scaleText.fontSize,
+      },
+      grid: {
+        vertLines: {
+          visible: settings.scales.grid.vertical,
+          color: settings.canvas.grid.vertical.color,
+          style: toLineStyle(settings.canvas.grid.vertical.style),
+        },
+        horzLines: {
+          visible: settings.scales.grid.horizontal,
+          color: settings.canvas.grid.horizontal.color,
+          style: toLineStyle(settings.canvas.grid.horizontal.style),
+        },
+      },
+      leftPriceScale: {
+        visible: priceScale.visible && activePriceScale === "left",
+        borderColor,
+      },
+      rightPriceScale: {
+        visible: priceScale.visible && activePriceScale === "right",
+        borderColor,
+      },
+      timeScale: {
+        visible: settings.scales.time.visible,
+        timeVisible: settings.scales.time.showTime,
+        borderColor,
+      },
+    });
+    chart.priceScale(activePriceScale).applyOptions({
+      mode: toPriceScaleMode(priceScale.mode),
+      autoScale: priceScale.autoScale,
+      invertScale: priceScale.inverted,
+      scaleMargins: settings.canvas.margins,
+      borderColor,
+      visible: priceScale.visible,
+    });
+    candleSeriesRef.current?.applyOptions({
+      priceScaleId: activePriceScale,
+      priceLineVisible: priceScale.showCurrentPriceLine,
+      lastValueVisible: priceScale.showLastValue,
+    });
+    lineSeriesRef.current?.applyOptions({
+      priceScaleId: activePriceScale,
+      priceLineVisible: priceScale.showCurrentPriceLine,
+      lastValueVisible: priceScale.showLastValue,
+    });
+    smaSeriesRef.current?.applyOptions({ priceScaleId: activePriceScale });
+  }, [settings]);
 
   useEffect(() => {
     if (candles.length === 0) return;
