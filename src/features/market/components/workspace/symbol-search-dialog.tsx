@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import { Button, Chip, Input, Modal, useOverlayState } from "@heroui/react";
 import type { MarketInstrument, MarketProductType } from "@/features/market/domain/market.types";
 import { isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
 import { useDashboardStore } from "@/store/dashboard-store";
@@ -71,6 +72,10 @@ function marketInstrument(result: SymbolSearchResult): MarketInstrument | null {
 }
 
 export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
+  const modalState = useOverlayState({
+    isOpen: true,
+    onOpenChange: (isOpen) => { if (!isOpen) onClose(); },
+  });
   const [query, setQuery] = useState("BTC");
   const [category, setCategory] = useState("ALL");
   const [results, setResults] = useState<SymbolSearchResult[]>([]);
@@ -189,93 +194,106 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
   const categories = ["ALL", "SPOT", "FUTURES", "CRYPTO", "STOCKS", "ETFS", "INDICES", "COMMODITIES", "FUNDS", "BONDS", "CFDS", "OTHER"];
 
   return (
-    <div className="symbol-dialog-backdrop" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <section className="symbol-dialog" role="dialog" aria-modal="true" aria-labelledby="symbol-dialog-title">
-        <header className="symbol-dialog-header">
-          <h2 id="symbol-dialog-title">Search Symbol</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close symbol search"><X size={16} /></button>
-        </header>
-        <label className="symbol-dialog-search">
-          <Search size={16} aria-hidden="true" />
-          <span className="sr-only">Search symbol or exchange</span>
-          <input
-            ref={inputRef}
-            aria-label="Search symbol or exchange"
-            value={query}
-            onChange={(event) => setQuery(event.target.value.toLocaleUpperCase())}
-            placeholder="EXCHANGE:SYMBOL · e.g. BINGX:BTCUSDT.P"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-          <kbd>ESC</kbd>
-        </label>
-        <nav className="symbol-dialog-categories" aria-label="Filter symbol categories">
-          {categories.map((item) => (
-            <button
-              type="button"
-              key={item}
-              className={category === item ? "active" : ""}
-              onClick={() => setCategory(item)}
-            >
-              {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : item === "ETFS" ? "ETFs" : item === "INDICES" ? "Índices" : item === "COMMODITIES" ? "Materias primas" : item === "FUNDS" ? "Fondos" : item === "BONDS" ? "Renta fija" : item === "CFDS" ? "CFDs" : "Otros"}
-            </button>
-          ))}
-        </nav>
-        <div className="symbol-dialog-section-label">
-          SYMBOLS · {filteredResults.length}{loading ? " · UPDATING" : ""} · PROVIDER DIRECTORIES
-        </div>
-        <div className="symbol-dialog-results" role="listbox" aria-label="Symbol search results">
-          {filteredResults.map((result) => {
-            const canSelect = marketInstrument(result) !== null;
-            return (
-              <button
-                type="button"
-                role="option"
-                aria-selected="false"
-                aria-disabled={!canSelect}
-                className={canSelect ? "symbol-result-row" : "symbol-result-row discovery-only"}
-                key={result.id}
-                onClick={() => selectResult(result)}
-                disabled={!canSelect}
-                title={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "Load periodic market data" : result.feedLabel === "DELAYED" ? "Load delayed market data" : canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
-              >
-                <span className="symbol-result-icon crypto" aria-hidden="true">{result.baseAsset.slice(0, 1)}</span>
-                <span className="symbol-result-name">
-                  <strong>{result.ticker}</strong>
-                  <small>{result.name} · {PRODUCT_LABELS[result.productType]}</small>
-                </span>
-                <span className="symbol-result-market">{result.exchange || result.marketRegion || result.providerId.toUpperCase()}</span>
-                <span className={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "symbol-result-exchange eod" : result.feedLabel === "DELAYED" ? "symbol-result-exchange delayed" : canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
-                  {result.feedLabel ?? (canSelect ? "LIVE" : "CATALOG")}
-                </span>
-              </button>
-            );
-          })}
-          {!loading && filteredResults.length === 0
-            ? <div className="symbol-empty">No symbols match this search. Check the exchange prefix or try another ticker.</div>
-            : null}
-          {loading && filteredResults.length === 0
-            ? <div className="symbol-empty">Searching public exchange directories…</div>
-            : null}
-          {nextOffset !== null ? (
-            <button type="button" className="symbol-load-more" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? "Loading…" : "Load more symbols"}
-            </button>
-          ) : null}
-        </div>
-        {unconfiguredProviders.length > 0 ? (
-          <div className="symbol-dialog-footer">Not enabled: {unconfiguredProviders.join(", ")} · Check provider-specific credentials and usage/licensing settings.</div>
-        ) : null}
-        {unavailableProviders.length > 0 ? (
-          <div className="symbol-dialog-footer">Temporarily unavailable: {unavailableProviders.join(", ")}</div>
-        ) : null}
-        <footer className="symbol-dialog-footer">
-          Uppercase search · EXCHANGE:SYMBOL filters a provider · LIVE means the chart feed is connected
-        </footer>
-      </section>
-    </div>
+    <Modal.Root state={modalState}>
+      <Modal.Trigger className="symbol-dialog-trigger" aria-hidden="true" tabIndex={-1}><span /></Modal.Trigger>
+      <Modal.Backdrop className="symbol-dialog-backdrop" isDismissable>
+        <Modal.Container className="symbol-dialog-container" placement="top" scroll="inside">
+          <Modal.Dialog className="symbol-dialog" aria-labelledby="symbol-dialog-title">
+            <Modal.Header className="symbol-dialog-header">
+              <Modal.Heading id="symbol-dialog-title">Search Symbol</Modal.Heading>
+              <Button type="button" isIconOnly size="sm" variant="ghost" className="icon-button" onPress={onClose} aria-label="Close symbol search">
+                <X size={16} />
+              </Button>
+            </Modal.Header>
+            <Modal.Body className="symbol-dialog-body">
+              <label className="symbol-dialog-search">
+                <Search size={16} aria-hidden="true" />
+                <span className="sr-only">Search symbol or exchange</span>
+                <Input
+                  ref={inputRef}
+                  aria-label="Search symbol or exchange"
+                  value={query}
+                  onChange={(event) => setQuery(event.currentTarget.value.toLocaleUpperCase())}
+                  placeholder="EXCHANGE:SYMBOL · e.g. BINGX:BTCUSDT.P"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  className="symbol-search-input"
+                />
+                <kbd>ESC</kbd>
+              </label>
+              <nav className="symbol-dialog-categories" aria-label="Filter symbol categories">
+                {categories.map((item) => (
+                  <Button
+                    type="button"
+                    key={item}
+                    size="sm"
+                    variant={category === item ? "secondary" : "ghost"}
+                    className={category === item ? "symbol-category-chip active" : "symbol-category-chip"}
+                    aria-pressed={category === item}
+                    onPress={() => setCategory(item)}
+                  >
+                    <Chip size="sm" variant="soft" color={category === item ? "accent" : "default"}>
+                      {item === "ALL" ? "Todos" : item === "SPOT" ? "Spot" : item === "FUTURES" ? "Futuros" : item === "CRYPTO" ? "Cripto" : item === "STOCKS" ? "Acciones" : item === "ETFS" ? "ETFs" : item === "INDICES" ? "Índices" : item === "COMMODITIES" ? "Materias primas" : item === "FUNDS" ? "Fondos" : item === "BONDS" ? "Renta fija" : item === "CFDS" ? "CFDs" : "Otros"}
+                    </Chip>
+                  </Button>
+                ))}
+              </nav>
+              <div className="symbol-dialog-section-label">
+                SYMBOLS · {filteredResults.length}{loading ? " · UPDATING" : ""} · PROVIDER DIRECTORIES
+              </div>
+              <div className="symbol-dialog-results" role="listbox" aria-label="Symbol search results">
+                {filteredResults.map((result) => {
+                  const canSelect = marketInstrument(result) !== null;
+                  return (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected="false"
+                      aria-disabled={!canSelect}
+                      className={canSelect ? "symbol-result-row" : "symbol-result-row discovery-only"}
+                      key={result.id}
+                      onClick={() => selectResult(result)}
+                      disabled={!canSelect}
+                      title={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "Load periodic market data" : result.feedLabel === "DELAYED" ? "Load delayed market data" : canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
+                    >
+                      <span className="symbol-result-icon crypto" aria-hidden="true">{result.baseAsset.slice(0, 1)}</span>
+                      <span className="symbol-result-name">
+                        <strong>{result.ticker}</strong>
+                        <small>{result.name} · {PRODUCT_LABELS[result.productType]}</small>
+                      </span>
+                      <span className="symbol-result-market">{result.exchange || result.marketRegion || result.providerId.toUpperCase()}</span>
+                      <span className={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "symbol-result-exchange eod" : result.feedLabel === "DELAYED" ? "symbol-result-exchange delayed" : canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
+                        {result.feedLabel ?? (canSelect ? "LIVE" : "CATALOG")}
+                      </span>
+                    </button>
+                  );
+                })}
+                {!loading && filteredResults.length === 0
+                  ? <div className="symbol-empty">No symbols match this search. Check the exchange prefix or try another ticker.</div>
+                  : null}
+                {loading && filteredResults.length === 0
+                  ? <div className="symbol-empty">Searching public exchange directories…</div>
+                  : null}
+                {nextOffset !== null ? (
+                  <Button type="button" className="symbol-load-more" variant="ghost" onPress={loadMore} isDisabled={loadingMore}>
+                    {loadingMore ? "Loading…" : "Load more symbols"}
+                  </Button>
+                ) : null}
+              </div>
+            </Modal.Body>
+            <Modal.Footer className="symbol-dialog-footer">
+              {(unconfiguredProviders.length > 0 || unavailableProviders.length > 0) ? (
+                <div className="symbol-dialog-provider-notices">
+                  {unconfiguredProviders.length > 0 ? <span>Not enabled: {unconfiguredProviders.join(", ")} · Check provider-specific credentials and usage/licensing settings.</span> : null}
+                  {unavailableProviders.length > 0 ? <span>Temporarily unavailable: {unavailableProviders.join(", ")}</span> : null}
+                </div>
+              ) : null}
+              <div className="symbol-dialog-help-footer">Uppercase search · EXCHANGE:SYMBOL filters a provider · LIVE means the chart feed is connected</div>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
   );
 }
