@@ -1,6 +1,7 @@
 import type { MarketDataProvider, MarketDataRequest } from "../domain/market-data-provider";
-import { BINANCE_SUPPORTED_SYMBOLS, MARKET_CATALOG, type MarketSnapshot, type Timeframe } from "../domain/market.types";
+import { BINANCE_SUPPORTED_SYMBOLS, type MarketSnapshot, type Timeframe } from "../domain/market.types";
 import {
+  createMarketInstrument,
   asRecord,
   buildPublicApiUrl,
   getSafeCandleLimit,
@@ -64,6 +65,11 @@ function parseTicker(payload: unknown, expectedInstrumentId: string) {
   return { price, changePercent: ((price - open24h) / open24h) * 100, baseVolume };
 }
 
+function resolveSymbol(request: MarketDataRequest): string | null {
+  const instrumentId = request.providerSymbol ?? OKX_SYMBOLS[request.symbol as keyof typeof OKX_SYMBOLS];
+  return instrumentId && /^[A-Z0-9]{2,20}-USDT-SWAP$/.test(instrumentId) ? instrumentId : null;
+}
+
 export function createOkxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
   return {
     id: "okx-swap",
@@ -72,15 +78,13 @@ export function createOkxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch): 
     productTypes: ["perpetual"],
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
+    supportsSymbol(request) {
+      return request.exchange === "OKX" && request.productType === "perpetual" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+    },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
-      const instrumentId = OKX_SYMBOLS[request.symbol as keyof typeof OKX_SYMBOLS];
-      if (!instrumentId) {
+      const instrumentId = resolveSymbol(request);
+      if (!instrumentId || (request.productType && request.productType !== "perpetual") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
         throw new MarketDataProviderApiError(`OKX Swap does not support ${request.symbol}`, 422);
-      }
-
-      const instrument = MARKET_CATALOG.find((item) => item.symbol === request.symbol);
-      if (!instrument) {
-        throw new MarketDataProviderApiError(`Unknown Atlas market symbol: ${request.symbol}`, 422);
       }
 
       const limit = getSafeCandleLimit(request.limit);
@@ -110,13 +114,12 @@ export function createOkxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch): 
       const candles = parseCandleRows(candleRows, "OKX Swap", "descending");
 
       return {
-        ...instrument,
+        ...createMarketInstrument(request, {
+          providerSymbol: instrumentId, ticker: instrumentId,
+          exchange: "OKX", productType: "perpetual", quoteCurrency: request.quoteCurrency ?? "USDT",
+          volumeCurrency: instrumentId.split("-")[0] ?? "BASE", nameSuffix: " Perpetual",
+        }),
         providerId: "okx-swap",
-        name: `${instrument.name.split(" / ")[0]} / Tether (USDT) Perpetual`,
-        ticker: instrumentId,
-        productType: "perpetual",
-        quoteCurrency: "USDT",
-        volumeCurrency: request.symbol.slice(0, 3),
         price: ticker.price,
         changePercent: ticker.changePercent,
         volume24h: ticker.baseVolume,

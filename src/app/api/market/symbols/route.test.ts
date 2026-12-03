@@ -67,6 +67,41 @@ describe("market symbol directory", () => {
     expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(7);
   });
 
+  it("marks non-canonical USDT instruments as chartable across all public exchange adapters", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      let payload: unknown;
+      if (url.hostname === "data-api.binance.vision") {
+        payload = [{ symbol: "DOGEUSDT", price: "0.25" }];
+      } else if (url.hostname === "fapi.binance.com") {
+        payload = { symbols: [{ symbol: "DOGEUSDT", baseAsset: "DOGE", quoteAsset: "USDT", status: "TRADING", contractType: "PERPETUAL" }] };
+      } else if (url.hostname === "api.bybit.com") {
+        const category = url.searchParams.get("category");
+        payload = { retCode: 0, result: { list: [{ symbol: "DOGEUSDT", baseCoin: "DOGE", quoteCoin: "USDT", status: "Trading", contractType: "LinearPerpetual" }], nextPageCursor: "" } };
+        expect(["spot", "linear"]).toContain(category);
+      } else if (url.hostname === "www.okx.com" && url.searchParams.get("instType") === "SPOT") {
+        payload = { code: "0", data: [{ instId: "DOGE-USDT", baseCcy: "DOGE", quoteCcy: "USDT", state: "live" }] };
+      } else if (url.hostname === "www.okx.com") {
+        payload = { code: "0", data: [{ instId: "DOGE-USDT-SWAP", ctValCcy: "DOGE", state: "live" }] };
+      } else {
+        payload = { code: 0, data: [{ symbol: "DOGE-USDT", asset: "DOGE", currency: "USDT", status: 1 }] };
+      }
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=DOGE"));
+    const payload = await response.json() as { results: Array<{ providerId: string; providerSymbol: string; baseAsset: string; quoteAsset: string; feedAvailable: boolean; feedLabel: string }> };
+
+    expect(response.status).toBe(200);
+    expect(payload.results).toHaveLength(7);
+    expect(payload.results.every((item) => item.feedAvailable && item.feedLabel === "LIVE")).toBe(true);
+    expect(payload.results.every((item) => item.baseAsset === "DOGE" && item.quoteAsset === "USDT")).toBe(true);
+    expect(payload.results.map((item) => item.providerId)).toEqual(expect.arrayContaining([
+      "binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-swap",
+    ]));
+  });
+
   it("discovers Twelve Data equities and ETFs with provider-native exchange metadata", async () => {
     vi.stubEnv("TWELVE_DATA_API_KEY", "test-api-key");
     vi.stubEnv("TWELVE_DATA_DISPLAY_ENTITLEMENT", "internal");

@@ -27,7 +27,7 @@ Provider directories are fetched server-side and cached for one hour. Search res
 
 The query is normalized to uppercase. An optional exchange prefix (`EXCHANGE:SYMBOL`) limits the search to that venue. The exchange-native symbol is preserved separately from the Atlas display alias.
 
-Each result exposes `feedAvailable`. BTC/ETH/SOL USDT pairs on Binance Spot, Binance USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap are selectable as live chart instruments. Other discovered entries remain visible as catalogue-only results until a compatible market-data adapter and generic instrument identity are implemented.
+Each result exposes `feedAvailable`. All discovered USDT pairs on Binance Spot, Binance USDⓈ-M, Bybit Spot/Linear, OKX Spot/Swap and BingX Swap are selectable as live chart instruments. BTC/ETH/SOL retain canonical Atlas aliases; other pairs preserve provider-native symbols and exchange identity. Other asset classes remain catalogue-only until a compatible adapter and product-specific chart model are implemented.
 
 ## Consequences
 

@@ -1,6 +1,7 @@
 import type { MarketDataProvider, MarketDataRequest } from "../domain/market-data-provider";
-import { BINANCE_SUPPORTED_SYMBOLS, MARKET_CATALOG, type Candle, type MarketSnapshot, type Timeframe } from "../domain/market.types";
+import { BINANCE_SUPPORTED_SYMBOLS, type Candle, type MarketSnapshot, type Timeframe } from "../domain/market.types";
 import {
+  createMarketInstrument,
   asRecord,
   buildPublicApiUrl,
   getSafeCandleLimit,
@@ -85,7 +86,7 @@ function parseCandles(payload: unknown): Candle[] {
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BINGX_SYMBOLS[request.symbol as keyof typeof BINGX_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}-[A-Z0-9]{2,20}$/.test(providerSymbol) ? providerSymbol : null;
+  return providerSymbol && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol) ? providerSymbol : null;
 }
 
 export function createBingxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -97,16 +98,12 @@ export function createBingxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch)
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "perpetual" && request.exchange === "BINGX" && resolveSymbol(request) !== null;
+      return request.productType === "perpetual" && request.exchange === "BINGX" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
-      if (!providerSymbol || (request.productType && request.productType !== "perpetual")) {
+      if (!providerSymbol || (request.productType && request.productType !== "perpetual") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
         throw new MarketDataProviderApiError(`BingX Perpetual does not support ${request.symbol}`, 422);
-      }
-      const instrument = MARKET_CATALOG.find((item) => item.symbol === request.symbol);
-      if (!instrument) {
-        throw new MarketDataProviderApiError(`Unknown Atlas market symbol: ${request.symbol}`, 422);
       }
 
       const limit = getSafeCandleLimit(request.limit);
@@ -124,15 +121,12 @@ export function createBingxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch)
       const candles = parseCandles(candlesPayload);
 
       return {
-        ...instrument,
+        ...createMarketInstrument(request, {
+          providerSymbol, ticker: providerSymbol.replaceAll("-", "") + ".P",
+          exchange: "BINGX", productType: "perpetual", quoteCurrency: request.quoteCurrency ?? "USDT",
+          volumeCurrency: "USDT", nameSuffix: " Perpetual",
+        }),
         providerId: "bingx-swap",
-        name: `${instrument.name.split(" / ")[0]} / Tether (USDT) Perpetual`,
-        ticker: providerSymbol.replaceAll("-", "") + ".P",
-        providerSymbol,
-        exchange: "BINGX",
-        productType: "perpetual",
-        quoteCurrency: "USDT",
-        volumeCurrency: "USDT",
         price: ticker.price,
         changePercent: ticker.changePercent,
         volume24h: ticker.quoteVolume,

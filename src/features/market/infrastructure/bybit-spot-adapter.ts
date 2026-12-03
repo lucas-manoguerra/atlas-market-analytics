@@ -1,6 +1,7 @@
 import type { MarketDataProvider, MarketDataRequest } from "../domain/market-data-provider";
-import { BINANCE_SUPPORTED_SYMBOLS, MARKET_CATALOG, type MarketSnapshot, type Timeframe } from "../domain/market.types";
+import { BINANCE_SUPPORTED_SYMBOLS, type MarketSnapshot, type Timeframe } from "../domain/market.types";
 import {
+  createMarketInstrument,
   asRecord,
   buildPublicApiUrl,
   getSafeCandleLimit,
@@ -16,7 +17,9 @@ const BYBIT_INTERVALS: Record<Timeframe, string> = {
   "1m": "1", "5m": "5", "15m": "15", "1H": "60", "4H": "240", "1D": "D", "1W": "W",
 };
 const BYBIT_SYMBOLS: Record<(typeof BINANCE_SUPPORTED_SYMBOLS)[number], string> = {
-  BTCUSD: "BTCUSDT", ETHUSD: "ETHUSDT", SOLUSD: "SOLUSDT",
+  BTCUSD: "BTCUSDT",
+  ETHUSD: "ETHUSDT",
+  SOLUSD: "SOLUSDT",
 };
 
 function readBybitResult(payload: unknown): Record<string, unknown> {
@@ -49,8 +52,8 @@ function parseTicker(payload: unknown, expectedSymbol: string) {
 }
 
 function resolveSymbol(request: MarketDataRequest): string | null {
-  const symbol = request.providerSymbol ?? BYBIT_SYMBOLS[request.symbol as keyof typeof BYBIT_SYMBOLS];
-  return symbol && /^[A-Z0-9]{2,20}USDT$/.test(symbol) ? symbol : null;
+  const providerSymbol = request.providerSymbol ?? BYBIT_SYMBOLS[request.symbol as keyof typeof BYBIT_SYMBOLS];
+  return providerSymbol && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ? providerSymbol : null;
 }
 
 export function createBybitSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -62,15 +65,13 @@ export function createBybitSpotAdapter(fetcher: PublicMarketDataFetcher = fetch)
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "spot" && request.exchange === "BYBIT" && resolveSymbol(request) !== null;
+      return request.productType === "spot" && request.exchange === "BYBIT" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
-      if (!providerSymbol || (request.productType && request.productType !== "spot")) {
+      if (!providerSymbol || (request.productType && request.productType !== "spot") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
         throw new MarketDataProviderApiError(`Bybit Spot does not support ${request.symbol}`, 422);
       }
-      const instrument = MARKET_CATALOG.find((item) => item.symbol === request.symbol);
-      if (!instrument) throw new MarketDataProviderApiError(`Unknown Atlas market symbol: ${request.symbol}`, 422);
 
       const limit = getSafeCandleLimit(request.limit);
       const tickerUrl = buildPublicApiUrl(BYBIT_BASE_URL, "/v5/market/tickers", new URLSearchParams({ category: "spot", symbol: providerSymbol }));
@@ -85,15 +86,11 @@ export function createBybitSpotAdapter(fetcher: PublicMarketDataFetcher = fetch)
       const candles = parseCandleRows(readBybitResult(candlesPayload).list, "Bybit Spot", "descending");
 
       return {
-        ...instrument,
+        ...createMarketInstrument(request, {
+          providerSymbol, ticker: providerSymbol,
+          exchange: "BYBIT", productType: "spot", quoteCurrency: request.quoteCurrency ?? "USDT", volumeCurrency: "USDT",
+        }),
         providerId: "bybit-spot",
-        name: `${instrument.name.split(" / ")[0]} / Tether (USDT)`,
-        ticker: providerSymbol,
-        providerSymbol,
-        exchange: "BYBIT",
-        productType: "spot",
-        quoteCurrency: "USDT",
-        volumeCurrency: "USDT",
         price: ticker.price,
         changePercent: ticker.changePercent,
         volume24h: ticker.quoteVolume,

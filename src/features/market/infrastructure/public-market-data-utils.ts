@@ -1,4 +1,5 @@
-import type { Candle } from "../domain/market.types";
+import { MARKET_CATALOG, type Candle, type MarketInstrument, type MarketProductType } from "../domain/market.types";
+import type { MarketDataRequest } from "../domain/market-data-provider";
 
 export type PublicMarketDataFetcher = typeof fetch;
 
@@ -133,4 +134,52 @@ export function buildPublicApiUrl(baseUrl: string, path: string, params: URLSear
   const url = new URL(path, baseUrl);
   url.search = params.toString();
   return url;
+}
+
+interface MarketInstrumentOptions {
+  providerSymbol: string;
+  ticker: string;
+  exchange: string;
+  productType: MarketProductType;
+  quoteCurrency?: string;
+  volumeCurrency?: string;
+  nameSuffix?: string;
+}
+
+export function createMarketInstrument(
+  request: MarketDataRequest,
+  options: MarketInstrumentOptions,
+): MarketInstrument {
+  const catalogInstrument = MARKET_CATALOG.find((instrument) => instrument.symbol === request.symbol);
+  const quoteCurrency = request.quoteCurrency ?? options.quoteCurrency ?? catalogInstrument?.quoteCurrency ?? "USDT";
+  const baseName = catalogInstrument?.name.split(" / ")[0];
+  const instrumentName = catalogInstrument
+    ? `${baseName} / ${quoteCurrency === "USDT" ? "Tether (USDT)" : quoteCurrency}${options.nameSuffix ?? ""}`
+    : `${request.name ?? `${request.symbol} / ${quoteCurrency}`}${options.nameSuffix ?? ""}`;
+  const category: MarketInstrument["category"] = options.productType === "equity" || options.productType === "etf"
+    ? "Equity"
+    : options.productType === "forex" ? "Forex"
+      : options.productType === "cfd" ? "CFD"
+        : options.productType === "index" ? "Index"
+          : options.productType === "commodity" ? "Commodity"
+            : options.productType === "mutual-fund" ? "Fund"
+              : options.productType === "fixed-income" ? "Fixed Income"
+                : options.productType === "other" ? "Other" : "Crypto";
+
+  return {
+    symbol: request.symbol,
+    ticker: options.ticker,
+    name: instrumentName,
+    category,
+    productType: options.productType,
+    quoteCurrency,
+    volumeCurrency: options.volumeCurrency ?? quoteCurrency,
+    price: 0,
+    changePercent: 0,
+    volume24h: 0,
+    marketCap: 0,
+    exchange: options.exchange,
+    providerSymbol: options.providerSymbol,
+    ...(request.marketRegion ? { marketRegion: request.marketRegion } : {}),
+  };
 }
