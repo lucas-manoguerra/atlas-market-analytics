@@ -69,10 +69,11 @@ async function fetchBinanceJson(fetcher: PublicMarketDataFetcher, url: URL): Pro
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BINANCE_SYMBOLS[request.symbol as keyof typeof BINANCE_SYMBOLS];
   if (!providerSymbol) return null;
-  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT");
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("FDUSD") ? "FDUSD" : providerSymbol.endsWith("USDC") ? "USDC" : "USDT");
   return (
     (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol)) ||
-    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}USDC$/.test(providerSymbol))
+    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}USDC$/.test(providerSymbol)) ||
+    (quoteCurrency === "FDUSD" && /^[A-Z0-9]{2,20}FDUSD$/.test(providerSymbol))
   ) ? providerSymbol : null;
 }
 
@@ -116,8 +117,8 @@ export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetc
           ticker: providerSymbol,
           exchange: "BINANCE",
           productType: "spot",
-          quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
-          volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
+          quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("FDUSD") ? "FDUSD" : providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
+          volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("FDUSD") ? "FDUSD" : providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
           nameSuffix: "",
         }),
         providerId: "binance-spot",

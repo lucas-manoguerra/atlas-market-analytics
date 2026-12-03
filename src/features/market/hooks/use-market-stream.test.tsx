@@ -68,6 +68,29 @@ describe("useMarketStream multi-exchange subscriptions", () => {
     expect(source.closed).toBe(false);
   });
 
+  it.each([
+    ["FDUSD", "binance-spot"],
+    ["EUR", "okx-spot"],
+    ["BTC", "okx-spot"],
+  ] as const)("limits %s Spot subscriptions to the validated provider", (quoteAsset, provider) => {
+    useDashboardStore.setState({
+      selectedSymbol: `ETH${quoteAsset}`,
+      providerId: provider,
+      selectedInstrument: {
+        ...MARKET_CATALOG[0], symbol: `ETH${quoteAsset}`, ticker: `ETH${quoteAsset}`, productType: "spot",
+        exchange: provider === "binance-spot" ? "BINANCE" : "OKX",
+        providerSymbol: provider === "okx-spot" ? `ETH-${quoteAsset}` : `ETH${quoteAsset}`,
+        baseAsset: "ETH", quoteAsset, quoteCurrency: quoteAsset, volumeCurrency: quoteAsset,
+      },
+    });
+    renderHook(() => useMarketStream());
+    const source = FakeEventSource.instances[0];
+    if (!source) throw new Error("EventSource was not initialized");
+    const params = new URL(source.url, "http://localhost").searchParams;
+    expect(params.get("providers")).toBe(provider);
+    expect(params.get("quoteAsset")).toBe(quoteAsset);
+  });
+
   it("subscribes only to venues with verified USDC perpetual support", () => {
     useDashboardStore.setState({
       selectedSymbol: "BTCUSDC.P",

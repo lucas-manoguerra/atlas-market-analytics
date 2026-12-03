@@ -35,6 +35,20 @@ describe("OKX Spot adapter", () => {
     expect(urls.find((url) => url.pathname.endsWith("/candles"))?.searchParams.get("bar")).toBe("1D");
   });
 
+  it.each(["BTC-EUR", "ETH-BTC"])("supports validated quote instrument %s with native identity", async (instrumentId) => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/ticker")) return response({ code: "0", data: [{ instId: instrumentId, last: "1.25", open24h: "1.2", volCcy24h: "250" }] });
+      return response({ code: "0", data: [[String(Date.UTC(2026, 11, 1)), "1.2", "1.3", "1.1", "1.25", "10", "12.5", "12.5", "1"]] });
+    });
+    const quoteCurrency = instrumentId.split("-")[1];
+    const snapshot = await createOkxSpotAdapter(fetcher).getSnapshot({
+      symbol: "BTCUSD", timeframe: "1D", exchange: "OKX", productType: "spot", providerSymbol: instrumentId, quoteCurrency,
+    });
+    expect(snapshot).toMatchObject({ providerId: "okx-spot", providerSymbol: instrumentId, ticker: instrumentId, quoteCurrency, volumeCurrency: quoteCurrency });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("surfaces OKX rate limits and rejects malformed or non-spot instruments", async () => {
     const limited = vi.fn<typeof fetch>().mockImplementation(async () => response({ code: "50011", msg: "Rate limit", data: [] }));
     await expect(createOkxSpotAdapter(limited).getSnapshot({

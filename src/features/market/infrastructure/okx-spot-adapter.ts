@@ -54,11 +54,9 @@ function parseTicker(payload: unknown, expectedInstrumentId: string) {
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? OKX_SYMBOLS[request.symbol as keyof typeof OKX_SYMBOLS];
   if (!providerSymbol) return null;
-  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT");
-  return (
-    (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol)) ||
-    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}-USDC$/.test(providerSymbol))
-  ) ? providerSymbol : null;
+  const quoteCurrency = request.quoteCurrency ?? providerSymbol.split("-").at(-1);
+  return quoteCurrency && ["USDT", "USDC", "EUR", "BTC"].includes(quoteCurrency) &&
+    new RegExp(`^[A-Z0-9]{2,20}-${quoteCurrency}$`).test(providerSymbol) ? providerSymbol : null;
 }
 
 export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -100,7 +98,7 @@ export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): 
       return {
         ...createMarketInstrument(request, {
           providerSymbol: instrumentId, ticker: instrumentId,
-          exchange: "OKX", productType: "spot", quoteCurrency: request.quoteCurrency ?? (instrumentId.endsWith("-USDC") ? "USDC" : "USDT"), volumeCurrency: request.quoteCurrency ?? (instrumentId.endsWith("-USDC") ? "USDC" : "USDT"),
+          exchange: "OKX", productType: "spot", quoteCurrency: request.quoteCurrency ?? instrumentId.split("-").at(-1) ?? "USDT", volumeCurrency: request.quoteCurrency ?? instrumentId.split("-").at(-1) ?? "USDT",
         }),
         providerId: "okx-spot",
         price: ticker.price,

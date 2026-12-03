@@ -29,11 +29,11 @@ interface ProviderDirectory {
 
 const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap", "bitunix-futures"]);
 const LIVE_QUOTE_CURRENCIES: Readonly<Record<string, readonly string[]>> = {
-  "binance-spot": ["USDT", "USDC"],
+  "binance-spot": ["USDT", "USDC", "FDUSD"],
   "binance-usdm-futures": ["USDT", "USDC"],
   "bybit-spot": ["USDT", "USDC"],
   "bybit-linear": ["USDT", "USDC"],
-  "okx-spot": ["USDT", "USDC"],
+  "okx-spot": ["USDT", "USDC", "EUR", "BTC"],
   "okx-swap": ["USDT"],
   "bingx-spot": ["USDT", "USDC"],
   "bingx-swap": ["USDT", "USDC"],
