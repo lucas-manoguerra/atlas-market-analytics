@@ -1,6 +1,7 @@
 import type { MarketDataProvider, MarketDataRequest } from "../domain/market-data-provider";
-import { BINANCE_SUPPORTED_SYMBOLS, MARKET_CATALOG, type MarketSnapshot, type Timeframe } from "../domain/market.types";
+import { BINANCE_SUPPORTED_SYMBOLS, type MarketSnapshot, type Timeframe } from "../domain/market.types";
 import {
+  createMarketInstrument,
   buildPublicApiUrl,
   MarketDataProviderApiError,
   parseCandleRows,
@@ -65,6 +66,11 @@ async function fetchBinanceJson(fetcher: PublicMarketDataFetcher, url: URL): Pro
   }
 }
 
+function resolveSymbol(request: MarketDataRequest): string | null {
+  const providerSymbol = request.providerSymbol ?? BINANCE_SYMBOLS[request.symbol as keyof typeof BINANCE_SYMBOLS];
+  return providerSymbol && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ? providerSymbol : null;
+}
+
 export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
   return {
     id: "binance-spot",
@@ -73,15 +79,13 @@ export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetc
     productTypes: ["spot"],
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
+    supportsSymbol(request) {
+      return request.exchange === "BINANCE" && request.productType === "spot" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+    },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
-      const providerSymbol = BINANCE_SYMBOLS[request.symbol as keyof typeof BINANCE_SYMBOLS];
-      if (!providerSymbol) {
-        throw new BinanceSpotApiError(`Binance Spot does not support ${request.symbol}`, 422);
-      }
-
-      const instrument = MARKET_CATALOG.find((item) => item.symbol === request.symbol);
-      if (!instrument) {
-        throw new BinanceSpotApiError(`Unknown Atlas market symbol: ${request.symbol}`, 422);
+      const providerSymbol = resolveSymbol(request);
+      if (!providerSymbol || (request.productType && request.productType !== "spot") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+        throw new MarketDataProviderApiError(`Binance Spot does not support ${request.symbol}`, 422);
       }
 
       const limit = getSafeCandleLimit(request.limit);
@@ -102,13 +106,16 @@ export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetc
       const candles = parseCandleRows(candlesPayload, "Binance Spot");
 
       return {
-        ...instrument,
+        ...createMarketInstrument(request, {
+          providerSymbol: providerSymbol,
+          ticker: providerSymbol,
+          exchange: "BINANCE",
+          productType: "spot",
+          quoteCurrency: request.quoteCurrency ?? "USDT",
+          volumeCurrency: "USDT",
+          nameSuffix: "",
+        }),
         providerId: "binance-spot",
-        name: `${instrument.name.split(" / ")[0]} / Tether (USDT)`,
-        ticker: providerSymbol,
-        productType: "spot",
-        quoteCurrency: "USDT",
-        volumeCurrency: "USDT",
         price: ticker.price,
         changePercent: ticker.changePercent,
         volume24h: ticker.quoteVolume,

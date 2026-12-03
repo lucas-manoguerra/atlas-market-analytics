@@ -27,7 +27,6 @@ interface ProviderDirectory {
   load: (term: string) => Promise<DiscoveredMarketSymbol[]>;
 }
 
-const ACTIVE_CANONICAL_ASSETS = new Set(["BTC", "ETH", "SOL"]);
 const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-swap"]);
 const BINANCE_QUOTES = [
   "USDT", "USDC", "FDUSD", "TUSD", "USDP", "BUSD", "USD", "EUR", "TRY", "BRL",
@@ -82,7 +81,9 @@ function createResult(
     : providerId === "alpha-vantage"
       ? Boolean(process.env.ALPHA_VANTAGE_API_KEY) && process.env.ALPHA_VANTAGE_USAGE === "personal" &&
         (productType === "equity" || productType === "etf" || productType === "forex")
-      : ACTIVE_CANONICAL_ASSETS.has(baseAsset) && quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId);
+      : quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId) &&
+      ((productType === "spot" && ["binance-spot", "bybit-spot", "okx-spot"].includes(providerId)) ||
+        (productType === "perpetual" && ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"].includes(providerId)));
   return {
     id: `${providerId}:${exchange}:${providerSymbol}`,
     providerId,

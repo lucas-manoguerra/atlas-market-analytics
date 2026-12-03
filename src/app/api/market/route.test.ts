@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
 describe("GET /api/market", () => {
@@ -78,6 +78,14 @@ describe("GET /api/market", () => {
     await expect(response.json()).resolves.toMatchObject({
       error: 'Market-data provider "not-connected" is not registered',
     });
+  });
+
+  it("rejects a provider-native symbol that does not match the exchange grammar", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await GET(new Request("http://localhost/api/market?symbol=DOGEUSDT&provider=binance-spot&exchange=BINANCE&productType=spot&providerSymbol=DOGE%26apikey%3Dsecret&quoteCurrency=USDT"));
+    expect(response.status).toBe(422);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects symbols outside the selected provider coverage", async () => {

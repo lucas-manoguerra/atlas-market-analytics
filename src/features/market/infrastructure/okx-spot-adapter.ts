@@ -1,6 +1,7 @@
 import type { MarketDataProvider, MarketDataRequest } from "../domain/market-data-provider";
-import { BINANCE_SUPPORTED_SYMBOLS, MARKET_CATALOG, type MarketSnapshot, type Timeframe } from "../domain/market.types";
+import { BINANCE_SUPPORTED_SYMBOLS, type MarketSnapshot, type Timeframe } from "../domain/market.types";
 import {
+  createMarketInstrument,
   asRecord,
   buildPublicApiUrl,
   getSafeCandleLimit,
@@ -16,7 +17,9 @@ const OKX_INTERVALS: Record<Timeframe, string> = {
   "1m": "1m", "5m": "5m", "15m": "15m", "1H": "1H", "4H": "4H", "1D": "1D", "1W": "1W",
 };
 const OKX_SYMBOLS: Record<(typeof BINANCE_SUPPORTED_SYMBOLS)[number], string> = {
-  BTCUSD: "BTC-USDT", ETHUSD: "ETH-USDT", SOLUSD: "SOL-USDT",
+  BTCUSD: "BTC-USDT",
+  ETHUSD: "ETH-USDT",
+  SOLUSD: "SOL-USDT",
 };
 
 function readOkxData(payload: unknown): unknown[] {
@@ -49,8 +52,8 @@ function parseTicker(payload: unknown, expectedInstrumentId: string) {
 }
 
 function resolveSymbol(request: MarketDataRequest): string | null {
-  const symbol = request.providerSymbol ?? OKX_SYMBOLS[request.symbol as keyof typeof OKX_SYMBOLS];
-  return symbol && /^[A-Z0-9]{2,20}-USDT$/.test(symbol) ? symbol : null;
+  const providerSymbol = request.providerSymbol ?? OKX_SYMBOLS[request.symbol as keyof typeof OKX_SYMBOLS];
+  return providerSymbol && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol) ? providerSymbol : null;
 }
 
 export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -62,15 +65,13 @@ export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): 
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "spot" && request.exchange === "OKX" && resolveSymbol(request) !== null;
+      return request.productType === "spot" && request.exchange === "OKX" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const instrumentId = resolveSymbol(request);
-      if (!instrumentId || (request.productType && request.productType !== "spot")) {
+      if (!instrumentId || (request.productType && request.productType !== "spot") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
         throw new MarketDataProviderApiError(`OKX Spot does not support ${request.symbol}`, 422);
       }
-      const instrument = MARKET_CATALOG.find((item) => item.symbol === request.symbol);
-      if (!instrument) throw new MarketDataProviderApiError(`Unknown Atlas market symbol: ${request.symbol}`, 422);
 
       const limit = getSafeCandleLimit(request.limit);
       const tickerUrl = buildPublicApiUrl(OKX_BASE_URL, "/api/v5/market/ticker", new URLSearchParams({ instId: instrumentId }));
@@ -92,15 +93,11 @@ export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): 
       const candles = parseCandleRows(candleRows, "OKX Spot", "descending");
 
       return {
-        ...instrument,
+        ...createMarketInstrument(request, {
+          providerSymbol: instrumentId, ticker: instrumentId,
+          exchange: "OKX", productType: "spot", quoteCurrency: request.quoteCurrency ?? "USDT", volumeCurrency: "USDT",
+        }),
         providerId: "okx-spot",
-        name: `${instrument.name.split(" / ")[0]} / Tether (USDT)`,
-        ticker: instrumentId,
-        providerSymbol: instrumentId,
-        exchange: "OKX",
-        productType: "spot",
-        quoteCurrency: "USDT",
-        volumeCurrency: "USDT",
         price: ticker.price,
         changePercent: ticker.changePercent,
         volume24h: ticker.quoteVolume,

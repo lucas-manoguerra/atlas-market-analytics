@@ -38,6 +38,28 @@ describe("SymbolSearchDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("selects a non-canonical USDT pair without replacing its exchange-native symbol", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      results: [{
+        id: "binance-spot:DOGEUSDT", providerId: "binance-spot", exchange: "BINANCE",
+        ticker: "DOGEUSDT", providerSymbol: "DOGEUSDT", name: "DOGE / USDT",
+        baseAsset: "DOGE", quoteAsset: "USDT", productType: "spot", feedAvailable: true, category: "Crypto",
+      }], unavailableProviders: [], unconfiguredProviders: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SymbolSearchDialog onClose={onClose} />);
+
+    await user.click(await screen.findByRole("option", { name: /DOGEUSDT.*BINANCE.*LIVE/ }));
+
+    expect(useDashboardStore.getState().selectedSymbol).toBe("DOGEUSDT");
+    expect(useDashboardStore.getState().selectedInstrument).toMatchObject({
+      symbol: "DOGEUSDT", providerSymbol: "DOGEUSDT", exchange: "BINANCE", productType: "spot", quoteCurrency: "USDT",
+    });
+    expect(useDashboardStore.getState().providerId).toBe("binance-spot");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("uppercases input and filters exchange:ticker perpetual symbols", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

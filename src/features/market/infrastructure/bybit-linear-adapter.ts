@@ -1,6 +1,7 @@
 import type { MarketDataProvider, MarketDataRequest } from "../domain/market-data-provider";
-import { BINANCE_SUPPORTED_SYMBOLS, MARKET_CATALOG, type MarketSnapshot, type Timeframe } from "../domain/market.types";
+import { BINANCE_SUPPORTED_SYMBOLS, type MarketSnapshot, type Timeframe } from "../domain/market.types";
 import {
+  createMarketInstrument,
   asRecord,
   buildPublicApiUrl,
   getSafeCandleLimit,
@@ -62,6 +63,11 @@ function parseTicker(payload: unknown, expectedSymbol: string) {
   return { price, changePercent: percentChangeRatio * 100, quoteVolume };
 }
 
+function resolveSymbol(request: MarketDataRequest): string | null {
+  const providerSymbol = request.providerSymbol ?? BYBIT_SYMBOLS[request.symbol as keyof typeof BYBIT_SYMBOLS];
+  return providerSymbol && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ? providerSymbol : null;
+}
+
 export function createBybitLinearAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
   return {
     id: "bybit-linear",
@@ -70,15 +76,13 @@ export function createBybitLinearAdapter(fetcher: PublicMarketDataFetcher = fetc
     productTypes: ["perpetual", "future"],
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
+    supportsSymbol(request) {
+      return request.exchange === "BYBIT" && request.productType === "perpetual" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+    },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
-      const providerSymbol = BYBIT_SYMBOLS[request.symbol as keyof typeof BYBIT_SYMBOLS];
-      if (!providerSymbol) {
+      const providerSymbol = resolveSymbol(request);
+      if (!providerSymbol || (request.productType && request.productType !== "perpetual") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
         throw new MarketDataProviderApiError(`Bybit Linear does not support ${request.symbol}`, 422);
-      }
-
-      const instrument = MARKET_CATALOG.find((item) => item.symbol === request.symbol);
-      if (!instrument) {
-        throw new MarketDataProviderApiError(`Unknown Atlas market symbol: ${request.symbol}`, 422);
       }
 
       const limit = getSafeCandleLimit(request.limit);
@@ -103,13 +107,16 @@ export function createBybitLinearAdapter(fetcher: PublicMarketDataFetcher = fetc
       const candles = parseCandleRows(candleResult.list, "Bybit Linear", "descending");
 
       return {
-        ...instrument,
+        ...createMarketInstrument(request, {
+          providerSymbol: providerSymbol,
+          ticker: providerSymbol,
+          exchange: "BYBIT",
+          productType: "perpetual",
+          quoteCurrency: request.quoteCurrency ?? "USDT",
+          volumeCurrency: "USDT",
+          nameSuffix: " Perpetual",
+        }),
         providerId: "bybit-linear",
-        name: `${instrument.name.split(" / ")[0]} / Tether (USDT) Perpetual`,
-        ticker: providerSymbol,
-        productType: "perpetual",
-        quoteCurrency: "USDT",
-        volumeCurrency: "USDT",
         price: ticker.price,
         changePercent: ticker.changePercent,
         volume24h: ticker.quoteVolume,
