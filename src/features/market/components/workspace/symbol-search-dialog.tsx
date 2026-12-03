@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import { Button, Chip, Input, Modal, useOverlayState } from "@heroui/react";
+import { Button, Chip, InputGroup, Modal, useOverlayState } from "@heroui/react";
 import type { MarketInstrument, MarketProductType } from "@/features/market/domain/market.types";
 import { isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
 import { useDashboardStore } from "@/store/dashboard-store";
@@ -188,10 +188,15 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
         <Modal.Container className="symbol-dialog-container mx-auto" placement="top" scroll="inside">
           <Modal.Dialog className="symbol-dialog flex w-full max-h-[min(76vh,760px)] flex-col overflow-hidden rounded-[20px] border border-[#3a3f4b] bg-[#1e222d] text-[#e5e8ef] shadow-[0_18px_60px_rgba(0,0,0,.48)] light:border-[#d0d5dd] light:bg-white light:text-[#344054] light:shadow-[0_18px_60px_rgba(16,24,40,.2)]" aria-label="Search Symbol">
             <Modal.Body className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
-              <label className="mx-[13px] my-[10px] flex h-[42px] shrink-0 items-center gap-[9px] rounded-[11px] border border-[#424957] bg-[#131722] px-[10px] text-[#858b98] focus-within:border-[#2962ff] light:border-[#d0d5dd] light:bg-white light:text-[#667085]">
-                <Search size={16} aria-hidden="true" />
-                <span className="sr-only">Search symbol or exchange</span>
-                <Input
+              <InputGroup
+                aria-label="Search symbol or exchange"
+                variant="secondary"
+                className="mx-[13px] my-[10px] h-[42px] w-auto shrink-0 rounded-[11px] border-[#424957] bg-[#131722] text-[#858b98] shadow-none focus-within:border-[#2962ff] light:border-[#d0d5dd] light:bg-white light:text-[#667085]"
+              >
+                <InputGroup.Prefix className="border-0 px-[10px] text-[#858b98] light:text-[#667085]">
+                  <Search size={16} aria-hidden="true" />
+                </InputGroup.Prefix>
+                <InputGroup.Input
                   ref={inputRef}
                   aria-label="Search symbol or exchange"
                   value={query}
@@ -200,10 +205,12 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
-                  className="h-full min-w-0 flex-1 rounded-[10px] border-0 bg-transparent text-[11px] text-[#e2e5ec] shadow-none outline-none placeholder:text-[#707684] focus:border-0 focus:outline-none focus:ring-0 light:text-[#1d2939] light:placeholder:text-[#98a2b3]"
+                  className="h-full min-w-0 rounded-none px-0 text-[11px] text-[#e2e5ec] placeholder:text-[#707684] light:text-[#1d2939] light:placeholder:text-[#98a2b3]"
                 />
-                <kbd>ESC</kbd>
-              </label>
+                <InputGroup.Suffix className="border-0 px-[10px]">
+                  <kbd>ESC</kbd>
+                </InputGroup.Suffix>
+              </InputGroup>
               <nav className="flex min-h-[38px] shrink-0 items-center gap-[5px] overflow-x-auto overflow-y-hidden border-b border-[#303744] px-[13px] pb-[9px] [scrollbar-width:thin] light:border-[#e4e7ec]" aria-label="Filter symbol categories">
                 {categories.map((item) => (
                   <Button
