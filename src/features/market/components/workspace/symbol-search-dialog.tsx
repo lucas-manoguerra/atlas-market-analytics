@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button, Chip, Input, Modal, useOverlayState } from "@heroui/react";
 import type { MarketInstrument, MarketProductType } from "@/features/market/domain/market.types";
 import { isMarketDataProviderId } from "@/features/market/domain/market-data-provider";
@@ -79,8 +79,6 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
   const [query, setQuery] = useState("BTC");
   const [category, setCategory] = useState("ALL");
   const [results, setResults] = useState<SymbolSearchResult[]>([]);
-  const [unavailableProviders, setUnavailableProviders] = useState<string[]>([]);
-  const [unconfiguredProviders, setUnconfiguredProviders] = useState<string[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -97,8 +95,6 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
       setLoading(true);
       setResults([]);
       setNextOffset(null);
-      setUnavailableProviders([]);
-      setUnconfiguredProviders([]);
       try {
         const response = await fetch(`/api/market/symbols?q=${encodeURIComponent(query)}`, {
           signal: controller.signal,
@@ -107,21 +103,13 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
         const payload: unknown = await response.json();
         if (!response.ok) throw new Error("Symbol directory request failed");
         if (typeof payload !== "object" || payload === null) throw new Error("Invalid symbol directory response");
-        const candidate = payload as { results?: unknown; unavailableProviders?: unknown; unconfiguredProviders?: unknown; nextOffset?: unknown };
+        const candidate = payload as { results?: unknown; nextOffset?: unknown };
         setResults(Array.isArray(candidate.results) ? candidate.results as SymbolSearchResult[] : []);
         setNextOffset(typeof candidate.nextOffset === "number" ? candidate.nextOffset : null);
-        setUnconfiguredProviders(Array.isArray(candidate.unconfiguredProviders)
-          ? candidate.unconfiguredProviders.filter((provider): provider is string => typeof provider === "string")
-          : []);
-        setUnavailableProviders(Array.isArray(candidate.unavailableProviders)
-          ? candidate.unavailableProviders.filter((provider): provider is string => typeof provider === "string")
-          : []);
       } catch (error: unknown) {
         if (error instanceof Error && error.name === "AbortError") return;
         setResults([]);
         setNextOffset(null);
-        setUnavailableProviders([]);
-        setUnconfiguredProviders([]);
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -198,13 +186,7 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
       <Modal.Trigger className="symbol-dialog-trigger" aria-hidden="true" tabIndex={-1}><span /></Modal.Trigger>
       <Modal.Backdrop className="symbol-dialog-backdrop" isDismissable>
         <Modal.Container className="symbol-dialog-container" placement="top" scroll="inside">
-          <Modal.Dialog className="symbol-dialog" aria-labelledby="symbol-dialog-title">
-            <Modal.Header className="symbol-dialog-header">
-              <Modal.Heading id="symbol-dialog-title">Search Symbol</Modal.Heading>
-              <Button type="button" isIconOnly size="sm" variant="ghost" className="icon-button" onPress={onClose} aria-label="Close symbol search">
-                <X size={16} />
-              </Button>
-            </Modal.Header>
+          <Modal.Dialog className="symbol-dialog" aria-label="Search Symbol">
             <Modal.Body className="symbol-dialog-body">
               <label className="symbol-dialog-search">
                 <Search size={16} aria-hidden="true" />
@@ -282,15 +264,6 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                 ) : null}
               </div>
             </Modal.Body>
-            <Modal.Footer className="symbol-dialog-footer">
-              {(unconfiguredProviders.length > 0 || unavailableProviders.length > 0) ? (
-                <div className="symbol-dialog-provider-notices">
-                  {unconfiguredProviders.length > 0 ? <span>Not enabled: {unconfiguredProviders.join(", ")} · Check provider-specific credentials and usage/licensing settings.</span> : null}
-                  {unavailableProviders.length > 0 ? <span>Temporarily unavailable: {unavailableProviders.join(", ")}</span> : null}
-                </div>
-              ) : null}
-              <div className="symbol-dialog-help-footer">Uppercase search · EXCHANGE:SYMBOL filters a provider · LIVE means the chart feed is connected</div>
-            </Modal.Footer>
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>

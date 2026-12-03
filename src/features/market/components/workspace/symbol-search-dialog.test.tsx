@@ -16,11 +16,14 @@ const directoryResults = [
 ];
 
 describe("SymbolSearchDialog", () => {
-  it("uses one footer and keeps category filters separate from the scrollable results", async () => {
+  it("removes modal chrome and keeps category filters separate from the scrollable results", async () => {
     render(<SymbolSearchDialog onClose={vi.fn()} />);
 
     expect(screen.getByRole("navigation", { name: "Filter symbol categories" })).toBeInTheDocument();
-    expect(document.querySelectorAll('[data-slot="modal-footer"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-slot="modal-footer"]')).toHaveLength(0);
+    expect(screen.queryByRole("heading", { name: "Search Symbol" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close symbol search" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Search Symbol" })).toBeInTheDocument();
     expect(screen.getByRole("listbox", { name: "Symbol search results" })).toBeInTheDocument();
   });
   beforeEach(() => {
