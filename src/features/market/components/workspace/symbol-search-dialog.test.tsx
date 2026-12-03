@@ -16,6 +16,16 @@ const directoryResults = [
 ];
 
 describe("SymbolSearchDialog", () => {
+  it("removes modal chrome and keeps category filters separate from the scrollable results", async () => {
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+
+    expect(screen.getByRole("navigation", { name: "Filter symbol categories" })).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="modal-footer"]')).toHaveLength(0);
+    expect(screen.queryByRole("heading", { name: "Search Symbol" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close symbol search" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Search Symbol" })).toBeInTheDocument();
+    expect(screen.getByRole("listbox", { name: "Symbol search results" })).toBeInTheDocument();
+  });
   beforeEach(() => {
     useDashboardStore.setState({ selectedSymbol: "BTCUSD", selectedInstrument: MARKET_CATALOG[0], timeframe: "1D", providerId: "binance-spot" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
@@ -25,6 +35,14 @@ describe("SymbolSearchDialog", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("prefills the active provider and symbol and focuses the search input when opened", async () => {
+    render(<SymbolSearchDialog onClose={vi.fn()} />);
+
+    const input = screen.getByRole("textbox", { name: "Search symbol or exchange" });
+    expect(input).toHaveValue("BINANCE-SPOT:BTCUSD");
+    await waitFor(() => expect(input).toHaveFocus());
+  });
 
   it("loads public directory results and selects a connected provider instrument", async () => {
     const user = userEvent.setup();

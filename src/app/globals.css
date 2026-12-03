@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 :root {
   color-scheme: dark;
   --tv-bg: #131722;
@@ -1093,3 +1095,18 @@ a { color: inherit; text-decoration: none; }
 :root[data-theme="light"] .watchlist-add-symbol { color: #667085; }
 :root[data-theme="light"] .terminal-details-empty { color: #667085; }
 :root[data-theme="light"] .terminal-details-empty strong { color: #1d2939; }
+
+/* Symbol dialog viewport sizing is kept here because it is shared with HeroUI's portal container. */
+.symbol-dialog-container { width: min(540px, 100%); margin: 0 auto; }
+.symbol-dialog-trigger { display: none !important; }
+
+/* TradingView-inspired symbol picker viewport constraints. */
+.symbol-dialog-container {
+  width: min(50vw, calc(100vw - 32px));
+  min-width: min(400px, 50vw);
+  max-width: calc(100vw - 32px);
+}
+.symbol-dialog {
+  width: 100% !important;
+  max-width: none !important;
+}
