@@ -82,8 +82,22 @@ describe("useMarketStream multi-exchange subscriptions", () => {
     const source = FakeEventSource.instances[0];
     if (!source) throw new Error("EventSource was not initialized");
     const params = new URL(source.url, "http://localhost").searchParams;
-    expect(params.get("providers")).toBe("binance-usdm-futures,bybit-linear,bingx-swap");
+    expect(params.get("providers")).toBe("binance-usdm-futures,bybit-linear,bingx-swap,bitunix-futures");
     expect(params.get("quoteAsset")).toBe("USDC");
+  });
+
+  it("does not stream Bitunix USD inverse contracts before their volume units are validated", () => {
+    useDashboardStore.setState({
+      selectedSymbol: "BTCUSD.P",
+      providerId: "bitunix-futures",
+      selectedInstrument: {
+        ...MARKET_CATALOG[0], symbol: "BTCUSD.P", ticker: "BTCUSD.P", productType: "perpetual",
+        exchange: "BITUNIX", providerSymbol: "BTCUSD", baseAsset: "BTC", quoteAsset: "USD",
+        quoteCurrency: "USD", volumeCurrency: "USD",
+      },
+    });
+    renderHook(() => useMarketStream());
+    expect(FakeEventSource.instances).toHaveLength(0);
   });
 
   it("closes all exchange subscriptions when the selected instrument changes to a non-streamed asset", () => {

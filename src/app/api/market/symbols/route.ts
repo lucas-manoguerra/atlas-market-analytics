@@ -27,7 +27,7 @@ interface ProviderDirectory {
   load: (term: string) => Promise<DiscoveredMarketSymbol[]>;
 }
 
-const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap"]);
+const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap", "bitunix-futures"]);
 const LIVE_QUOTE_CURRENCIES: Readonly<Record<string, readonly string[]>> = {
   "binance-spot": ["USDT", "USDC"],
   "binance-usdm-futures": ["USDT", "USDC"],
@@ -37,6 +37,7 @@ const LIVE_QUOTE_CURRENCIES: Readonly<Record<string, readonly string[]>> = {
   "okx-swap": ["USDT"],
   "bingx-spot": ["USDT", "USDC"],
   "bingx-swap": ["USDT", "USDC"],
+  "bitunix-futures": ["USDT", "USDC"],
 };
 const BINANCE_QUOTES = [
   "USDT", "USDC", "FDUSD", "TUSD", "USDP", "BUSD", "USD", "EUR", "TRY", "BRL",
@@ -93,7 +94,7 @@ function createResult(
         (productType === "equity" || productType === "etf" || productType === "forex")
       : LIVE_FEED_PROVIDERS.has(providerId) && LIVE_QUOTE_CURRENCIES[providerId]?.includes(quoteAsset) === true &&
       ((productType === "spot" && ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"].includes(providerId)) ||
-        (productType === "perpetual" && ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"].includes(providerId)));
+        (productType === "perpetual" && ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap", "bitunix-futures"].includes(providerId)));
   return {
     id: `${providerId}:${exchange}:${providerSymbol}`,
     providerId,
@@ -364,6 +365,31 @@ async function loadBingx(): Promise<DiscoveredMarketSymbol[]> {
   });
 }
 
+async function loadBitunixSpot(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson("https://openapi.bitunix.com/api/spot/v1/common/coin_pair/list"));
+  if (payload?.code !== "0") throw new Error("Bitunix returned an unsuccessful Spot instrument directory response");
+  return records(payload.data).flatMap((item) => {
+    const symbol = text(item.symbol)?.toUpperCase();
+    const base = text(item.base);
+    const quote = text(item.quote);
+    const isOpen = item.isOpen === 1 || item.isOpen === "1";
+    if (!symbol || !base || !quote || !isOpen) return [];
+    return [createResult("bitunix-spot", "BITUNIX", symbol, base, quote, "spot", text(item.fullName) ?? undefined)];
+  });
+}
+
+async function loadBitunixFutures(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson("https://fapi.bitunix.com/api/v1/futures/market/trading_pairs"));
+  if (payload?.code !== 0) throw new Error("Bitunix returned an unsuccessful Futures instrument directory response");
+  return records(payload.data).flatMap((item) => {
+    const symbol = text(item.symbol);
+    const base = text(item.base);
+    const quote = text(item.quote);
+    if (!symbol || !base || !quote || item.symbolStatus !== "OPEN" || item.isApiSupported !== true) return [];
+    return [createResult("bitunix-futures", "BITUNIX", symbol, base, quote, "perpetual")];
+  });
+}
+
 const PROVIDER_DIRECTORIES: readonly ProviderDirectory[] = [
   { providerId: "binance-spot", exchange: "BINANCE", load: loadBinanceSpot },
   { providerId: "binance-usdm-futures", exchange: "BINANCE", load: loadBinanceFutures },
@@ -373,6 +399,8 @@ const PROVIDER_DIRECTORIES: readonly ProviderDirectory[] = [
   { providerId: "okx-swap", exchange: "OKX", load: () => loadOkx("SWAP") },
   { providerId: "bingx-spot", exchange: "BINGX", load: loadBingxSpot },
   { providerId: "bingx-swap", exchange: "BINGX", load: loadBingx },
+  { providerId: "bitunix-spot", exchange: "BITUNIX", load: loadBitunixSpot },
+  { providerId: "bitunix-futures", exchange: "BITUNIX", load: loadBitunixFutures },
 ];
 
 export function parseSymbolSearchQuery(query: string): { exchange: string | null; term: string } {

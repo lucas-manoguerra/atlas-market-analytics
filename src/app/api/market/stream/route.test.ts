@@ -48,24 +48,30 @@ describe("GET /api/market/stream", () => {
     ]);
   });
 
-  it("opens all four public perpetual exchange streams concurrently", async () => {
-    GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cokx-swap%2Cbingx-swap&productType=perpetual&baseAsset=ETH&quoteAsset=USDT"));
+  it("opens all five public perpetual exchange streams concurrently", async () => {
+    GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cokx-swap%2Cbingx-swap%2Cbitunix-futures&productType=perpetual&baseAsset=ETH&quoteAsset=USDT"));
     expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
       { providerId: "binance-usdm-futures", productType: "perpetual", symbol: "ETHUSDT" },
       { providerId: "bybit-linear", productType: "perpetual", symbol: "ETHUSDT" },
       { providerId: "okx-swap", productType: "perpetual", symbol: "ETH-USDT-SWAP" },
       { providerId: "bingx-swap", productType: "perpetual", symbol: "ETH-USDT" },
+      { providerId: "bitunix-futures", productType: "perpetual", symbol: "ETHUSDT" },
     ]);
   });
 
   it("uses provider-native USDC symbols and excludes OKX swaps without active USDC settlement", () => {
-    GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cbingx-swap&productType=perpetual&baseAsset=BTC&quoteAsset=USDC"));
+    GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cbingx-swap%2Cbitunix-futures&productType=perpetual&baseAsset=BTC&quoteAsset=USDC"));
     expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
       { providerId: "binance-usdm-futures", productType: "perpetual", symbol: "BTCUSDC" },
       { providerId: "bybit-linear", productType: "perpetual", symbol: "BTCPERP" },
       { providerId: "bingx-swap", productType: "perpetual", symbol: "BTC-USDC" },
+      { providerId: "bitunix-futures", productType: "perpetual", symbol: "BTCUSDC" },
     ]);
     expect(GET(request("providers=okx-swap&productType=perpetual&baseAsset=BTC&quoteAsset=USDC")).status).toBe(400);
+  });
+
+  it("rejects USD inverse contracts from realtime fan-out until volume units are modeled", () => {
+    expect(GET(request("providers=bitunix-futures&productType=perpetual&baseAsset=BTC&quoteAsset=USD")).status).toBe(400);
   });
 
   it("opens all four public Spot streams for USDC-quoted markets", () => {

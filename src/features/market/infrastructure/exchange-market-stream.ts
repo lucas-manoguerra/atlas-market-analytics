@@ -7,7 +7,7 @@ export type CryptoStreamingProviderId =
   | "binance-spot" | "binance-usdm-futures"
   | "bybit-spot" | "bybit-linear"
   | "okx-spot" | "okx-swap"
-  | "bingx-spot" | "bingx-swap";
+  | "bingx-spot" | "bingx-swap" | "bitunix-futures";
 
 export interface ExchangeMarketStreamRequest {
   providerId: CryptoStreamingProviderId;
@@ -20,7 +20,7 @@ export type ExchangeMarketStreamStatusEmit = (status: ExchangeMarketStreamStatus
 
 const EXCHANGE_IDS: readonly CryptoStreamingProviderId[] = [
   "binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear",
-  "okx-spot", "okx-swap", "bingx-spot", "bingx-swap",
+  "okx-spot", "okx-swap", "bingx-spot", "bingx-swap", "bitunix-futures",
 ];
 
 function isExchangeProviderId(value: string): value is CryptoStreamingProviderId {
@@ -105,6 +105,14 @@ export function parseBingxExchangeStreamMessage(
   return quote(providerId, symbol, data.b, data.a, undefined, data.T ?? data.E);
 }
 
+export function parseBitunixExchangeStreamMessage(payload: unknown, symbol: string): MarketStreamQuote | null {
+  const envelope = asRecord(payload, "Bitunix WebSocket message");
+  if (envelope.op !== undefined || envelope.ch !== "tickers" || !Array.isArray(envelope.data)) return null;
+  const data = envelope.data.map((item) => asRecord(item, "Bitunix ticker")).find((item) => item.s === symbol);
+  if (!data) return null;
+  return quote("bitunix-futures", symbol, data.bd, data.ak, data.la, envelope.ts);
+}
+
 async function decodeMessage(data: unknown, compressed: boolean): Promise<string> {
   if (typeof data === "string") return data;
   let bytes: Uint8Array;
@@ -133,6 +141,8 @@ function socketConfiguration(request: ExchangeMarketStreamRequest): { url: strin
       return { url: "wss://open-api-ws.bingx.com/market", compressed: true };
     case "bingx-swap":
       return { url: "wss://open-api-swap.bingx.com/swap-market", compressed: true };
+    case "bitunix-futures":
+      return { url: "wss://fapi.bitunix.com/public/", compressed: false };
   }
 }
 
@@ -150,6 +160,8 @@ function subscribeMessage(request: ExchangeMarketStreamRequest): string | null {
     case "bingx-spot":
     case "bingx-swap":
       return JSON.stringify({ id: `atlas-${request.providerId}-${request.symbol}`, reqType: "sub", dataType: `${request.symbol}@bookTicker` });
+    case "bitunix-futures":
+      return JSON.stringify({ op: "subscribe", args: [{ symbol: request.symbol, ch: "tickers" }] });
   }
 }
 
@@ -167,6 +179,8 @@ function parseMessage(request: ExchangeMarketStreamRequest, payload: unknown): M
     case "bingx-spot":
     case "bingx-swap":
       return parseBingxExchangeStreamMessage(payload, request.providerId, request.symbol);
+    case "bitunix-futures":
+      return parseBitunixExchangeStreamMessage(payload, request.symbol);
   }
 }
 
@@ -206,6 +220,8 @@ async function openExchangeSocket(
         heartbeat = setInterval(() => send(JSON.stringify({ op: "ping" })), 20_000);
       } else if (request.providerId === "okx-spot" || request.providerId === "okx-swap") {
         heartbeat = setInterval(() => send("ping"), 20_000);
+      } else if (request.providerId === "bitunix-futures") {
+        heartbeat = setInterval(() => send(JSON.stringify({ op: "ping", ping: Math.floor(Date.now() / 1_000) })), 25_000);
       }
       status("connecting");
     }, { once: true });
