@@ -58,6 +58,26 @@ describe("GET /api/market/stream", () => {
     ]);
   });
 
+  it("uses provider-native USDC symbols and excludes OKX swaps without active USDC settlement", () => {
+    GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cbingx-swap&productType=perpetual&baseAsset=BTC&quoteAsset=USDC"));
+    expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
+      { providerId: "binance-usdm-futures", productType: "perpetual", symbol: "BTCUSDC" },
+      { providerId: "bybit-linear", productType: "perpetual", symbol: "BTCPERP" },
+      { providerId: "bingx-swap", productType: "perpetual", symbol: "BTC-USDC" },
+    ]);
+    expect(GET(request("providers=okx-swap&productType=perpetual&baseAsset=BTC&quoteAsset=USDC")).status).toBe(400);
+  });
+
+  it("opens all four public Spot streams for USDC-quoted markets", () => {
+    GET(request("providers=binance-spot%2Cbybit-spot%2Cokx-spot%2Cbingx-spot&productType=spot&baseAsset=BTC&quoteAsset=USDC"));
+    expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
+      { providerId: "binance-spot", productType: "spot", symbol: "BTCUSDC" },
+      { providerId: "bybit-spot", productType: "spot", symbol: "BTCUSDC" },
+      { providerId: "okx-spot", productType: "spot", symbol: "BTC-USDC" },
+      { providerId: "bingx-spot", productType: "spot", symbol: "BTC-USDC" },
+    ]);
+  });
+
   it("rejects unapproved providers, malformed assets and excessive socket fan-out", async () => {
     expect(GET(request("providers=capital-com&productType=spot&baseAsset=BTC&quoteAsset=USDT")).status).toBe(400);
     expect(GET(request("providers=binance-spot&productType=spot&baseAsset=BTC%26ETH&quoteAsset=USDT")).status).toBe(400);

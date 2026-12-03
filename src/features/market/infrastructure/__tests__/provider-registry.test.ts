@@ -15,7 +15,7 @@ describe("market data provider registry", () => {
     expect(demoProvider.capabilities).toContain("historical");
     expect(binanceProvider.displayName).toBe("Binance Spot");
     expect(binanceProvider.supportedSymbols).toEqual(["BTCUSD", "ETHUSD", "SOLUSD"]);
-    expect(getMarketDataProvider("bingx-swap").displayName).toBe("BingX USDT-M Perpetual");
+    expect(getMarketDataProvider("bingx-swap").displayName).toBe("BingX Perpetual Swap");
     expect(getMarketDataProvider("bingx-spot").displayName).toBe("BingX Spot");
   });
 

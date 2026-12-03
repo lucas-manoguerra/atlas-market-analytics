@@ -53,7 +53,12 @@ function parseTicker(payload: unknown, expectedSymbol: string) {
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BYBIT_SYMBOLS[request.symbol as keyof typeof BYBIT_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ? providerSymbol : null;
+  if (!providerSymbol) return null;
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT");
+  return (
+    (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol)) ||
+    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}USDC$/.test(providerSymbol))
+  ) ? providerSymbol : null;
 }
 
 export function createBybitSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -65,11 +70,11 @@ export function createBybitSpotAdapter(fetcher: PublicMarketDataFetcher = fetch)
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "spot" && request.exchange === "BYBIT" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+      return request.productType === "spot" && request.exchange === "BYBIT" && resolveSymbol(request) !== null;
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
-      if (!providerSymbol || (request.productType && request.productType !== "spot") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+      if (!providerSymbol || (request.productType && request.productType !== "spot")) {
         throw new MarketDataProviderApiError(`Bybit Spot does not support ${request.symbol}`, 422);
       }
 
@@ -88,7 +93,7 @@ export function createBybitSpotAdapter(fetcher: PublicMarketDataFetcher = fetch)
       return {
         ...createMarketInstrument(request, {
           providerSymbol, ticker: providerSymbol,
-          exchange: "BYBIT", productType: "spot", quoteCurrency: request.quoteCurrency ?? "USDT", volumeCurrency: "USDT",
+          exchange: "BYBIT", productType: "spot", quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT"), volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
         }),
         providerId: "bybit-spot",
         price: ticker.price,

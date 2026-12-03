@@ -65,7 +65,10 @@ function parseTicker(payload: unknown, expectedSymbol: string) {
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BYBIT_SYMBOLS[request.symbol as keyof typeof BYBIT_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ? providerSymbol : null;
+  if (!providerSymbol) return null;
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("PERP") ? "USDC" : "USDT");
+  return quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ||
+    quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}PERP$/.test(providerSymbol) ? providerSymbol : null;
 }
 
 export function createBybitLinearAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -77,11 +80,11 @@ export function createBybitLinearAdapter(fetcher: PublicMarketDataFetcher = fetc
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.exchange === "BYBIT" && request.productType === "perpetual" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+      return request.exchange === "BYBIT" && request.productType === "perpetual" && resolveSymbol(request) !== null;
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
-      if (!providerSymbol || (request.productType && request.productType !== "perpetual") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+      if (!providerSymbol || (request.productType && request.productType !== "perpetual")) {
         throw new MarketDataProviderApiError(`Bybit Linear does not support ${request.symbol}`, 422);
       }
 
@@ -112,8 +115,8 @@ export function createBybitLinearAdapter(fetcher: PublicMarketDataFetcher = fetc
           ticker: providerSymbol,
           exchange: "BYBIT",
           productType: "perpetual",
-          quoteCurrency: request.quoteCurrency ?? "USDT",
-          volumeCurrency: "USDT",
+          quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("PERP") ? "USDC" : "USDT"),
+          volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("PERP") ? "USDC" : "USDT"),
           nameSuffix: " Perpetual",
         }),
         providerId: "bybit-linear",

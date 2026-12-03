@@ -28,10 +28,12 @@ export function GET(request: Request): Response {
     const allowedProviders: readonly CryptoStreamingProviderId[] = productType === "spot"
       ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"]
       : productType === "perpetual"
-        ? ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"]
+        ? quoteAsset === "USDC"
+          ? ["binance-usdm-futures", "bybit-linear", "bingx-swap"]
+          : quoteAsset === "USDT" ? ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"] : []
         : [];
     const providers = [...new Set(providersParam.split(","))];
-    if (!allowedProviders.length || !/^[A-Z0-9]{2,20}$/.test(baseAsset) || !/^[A-Z0-9]{2,12}$/.test(quoteAsset) ||
+    if (!allowedProviders.length || !/^[A-Z0-9]{2,20}$/.test(baseAsset) || !/^(USDT|USDC)$/.test(quoteAsset) ||
       providers.length === 0 || providers.length > 4 || providers.some((provider) => !allowedProviders.includes(provider as CryptoStreamingProviderId))) {
       return NextResponse.json({ error: "Invalid public exchange market stream subscription" }, { status: 400 });
     }
@@ -40,7 +42,9 @@ export function GET(request: Request): Response {
       const pair = `${baseAsset}-${quoteAsset}`;
       const symbol = providerId.startsWith("okx-")
         ? productType === "perpetual" ? `${pair}-SWAP` : pair
-        : providerId.startsWith("bingx-") ? pair : `${baseAsset}${quoteAsset}`;
+        : providerId === "bybit-linear" && quoteAsset === "USDC"
+          ? `${baseAsset}PERP`
+          : providerId.startsWith("bingx-") ? pair : `${baseAsset}${quoteAsset}`;
       return { providerId, productType: productType as "spot" | "perpetual", symbol };
     });
     return createMultiMarketStreamResponse(subscriptions);

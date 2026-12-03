@@ -68,7 +68,12 @@ async function fetchBinanceJson(fetcher: PublicMarketDataFetcher, url: URL): Pro
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BINANCE_SYMBOLS[request.symbol as keyof typeof BINANCE_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol) ? providerSymbol : null;
+  if (!providerSymbol) return null;
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT");
+  return (
+    (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}USDT$/.test(providerSymbol)) ||
+    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}USDC$/.test(providerSymbol))
+  ) ? providerSymbol : null;
 }
 
 export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -80,11 +85,11 @@ export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetc
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.exchange === "BINANCE" && request.productType === "spot" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+      return request.exchange === "BINANCE" && request.productType === "spot" && resolveSymbol(request) !== null;
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
-      if (!providerSymbol || (request.productType && request.productType !== "spot") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+      if (!providerSymbol || (request.productType && request.productType !== "spot")) {
         throw new MarketDataProviderApiError(`Binance Spot does not support ${request.symbol}`, 422);
       }
 
@@ -111,8 +116,8 @@ export function createBinanceSpotAdapter(fetcher: PublicMarketDataFetcher = fetc
           ticker: providerSymbol,
           exchange: "BINANCE",
           productType: "spot",
-          quoteCurrency: request.quoteCurrency ?? "USDT",
-          volumeCurrency: "USDT",
+          quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
+          volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("USDC") ? "USDC" : "USDT"),
           nameSuffix: "",
         }),
         providerId: "binance-spot",
