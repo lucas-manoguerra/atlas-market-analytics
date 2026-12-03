@@ -49,6 +49,21 @@ describe("ChartSettingsDialog", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ symbol: expect.objectContaining({ timeZone: "America/New_York" }) }));
   });
 
+  it("exposes functional price, time and grid scale controls", async () => {
+    const user = userEvent.setup();
+    const settings = createDefaultChartSettings();
+    const onChange = vi.fn();
+    render(<ChartSettingsDialog draft={settings} persistenceWarning={null} initialCategory="scales" onChange={onChange} onApply={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { name: "Price scale" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Price scale mode" }), "percentage");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ scales: expect.objectContaining({ price: expect.objectContaining({ mode: "percentage" }) }) }));
+    await user.click(screen.getByRole("checkbox", { name: "Automatic scale" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ scales: expect.objectContaining({ price: expect.objectContaining({ autoScale: false }) }) }));
+    expect(screen.getByRole("checkbox", { name: /Lock price\/bar ratio/ })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /High\/low labels/ })).toBeDisabled();
+  });
+
   it("emits real canvas setting changes and exposes apply/cancel actions", async () => {
     const user = userEvent.setup();
     const settings = createDefaultChartSettings();

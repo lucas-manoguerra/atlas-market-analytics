@@ -85,12 +85,9 @@ export function useChartSettings() {
     setDraft((current) => current === null ? null : normalizeChartSettings(nextDraft));
   }, []);
 
-  const apply = useCallback(() => {
-    if (draft === null) return;
-    const applied = normalizeChartSettings(draft);
+  const persistApplied = useCallback((nextSettings: ChartSettings) => {
+    const applied = normalizeChartSettings(nextSettings);
     setMemorySettings(applied);
-    setDraft(null);
-
     try {
       if (saveChartSettings(applied, window.localStorage)) {
         setMemorySettings(null);
@@ -102,7 +99,18 @@ export function useChartSettings() {
     } catch {
       setPersistenceWarning("Settings were applied, but browser storage is unavailable.");
     }
-  }, [draft]);
+  }, []);
+
+  const apply = useCallback(() => {
+    if (draft === null) return;
+    persistApplied(draft);
+    setDraft(null);
+  }, [draft, persistApplied]);
+
+  const updateApplied = useCallback((nextSettings: ChartSettings) => {
+    if (draft !== null) return;
+    persistApplied(nextSettings);
+  }, [draft, persistApplied]);
 
   const cancel = useCallback(() => {
     setDraft(null);
@@ -117,6 +125,7 @@ export function useChartSettings() {
     open,
     updateDraft,
     apply,
+    updateApplied,
     cancel,
   };
 }

@@ -31,6 +31,21 @@ describe("useChartSettings", () => {
     });
   });
 
+  it("persists direct scale actions without opening a draft", async () => {
+    const { result } = renderHook(() => useChartSettings());
+    await waitFor(() => expect(result.current.loadStatus).toBe("empty"));
+    const next = createDefaultChartSettings();
+    next.scales.price.mode = "percentage";
+    next.scales.price.autoScale = false;
+    act(() => result.current.updateApplied(next));
+
+    expect(result.current.draft).toBeNull();
+    expect(result.current.settings.scales.price).toMatchObject({ mode: "percentage", autoScale: false });
+    expect(JSON.parse(localStorage.getItem(CHART_SETTINGS_STORAGE_KEY) ?? "{}")).toMatchObject({
+      scales: { price: { mode: "percentage", autoScale: false } },
+    });
+  });
+
   it("discards cancelled changes without persisting them", async () => {
     const { result } = renderHook(() => useChartSettings());
     await waitFor(() => expect(result.current.loadStatus).toBe("empty"));
@@ -43,6 +58,18 @@ describe("useChartSettings", () => {
     expect(result.current.settings.canvas.background.color).toBe("#131722");
     expect(result.current.draft).toBeNull();
     expect(localStorage.getItem(CHART_SETTINGS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("protects future-version preferences from direct chart scale actions", async () => {
+    const future = JSON.stringify({ version: 2, future: { retained: true } });
+    localStorage.setItem(CHART_SETTINGS_STORAGE_KEY, future);
+    const { result } = renderHook(() => useChartSettings());
+    await waitFor(() => expect(result.current.loadStatus).toBe("unsupported-version"));
+    const next = createDefaultChartSettings();
+    next.scales.price.mode = "logarithmic";
+    act(() => result.current.updateApplied(next));
+    expect(result.current.settings.scales.price.mode).toBe("logarithmic");
+    expect(localStorage.getItem(CHART_SETTINGS_STORAGE_KEY)).toBe(future);
   });
 
   it("does not overwrite a preference created by a newer schema version", async () => {

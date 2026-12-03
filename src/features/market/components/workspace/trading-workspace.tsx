@@ -33,7 +33,9 @@ import { DrawingToolbar, type DrawingTool } from "./drawing-toolbar";
 import { MarketWatchlist } from "./market-watchlist";
 import { SymbolSearchDialog } from "./symbol-search-dialog";
 import { ChartSettingsDialog } from "./chart-settings-dialog";
+import { PriceScaleContextMenu } from "./price-scale-context-menu";
 import { useChartSettings } from "@/features/market/hooks/use-chart-settings";
+import type { ChartSettingsCategory } from "@/features/market/domain/chart-settings/chart-settings.types";
 
 type ChartRange = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "All";
 
@@ -108,6 +110,8 @@ export function TradingWorkspace() {
   const [indicatorMenuOpen, setIndicatorMenuOpen] = useState(false);
   const [activeRightPanel, setActiveRightPanel] = useState<"watchlist" | "details">("watchlist");
   const [notification, setNotification] = useState("All systems operational");
+  const [chartSettingsInitialCategory, setChartSettingsInitialCategory] = useState<ChartSettingsCategory>("canvas");
+  const [priceScaleMenuPosition, setPriceScaleMenuPosition] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -255,7 +259,7 @@ export function TradingWorkspace() {
           <Link className="terminal-toolbar-button provider-shortcut" href="/providers">
             <span>Providers</span><ChevronDown size={12} />
           </Link>
-          <button ref={chartSettingsButtonRef} type="button" className="terminal-icon-button" aria-label="Chart settings" title="Chart settings" onClick={chartSettings.open}><Settings2 size={16} /></button>
+          <button ref={chartSettingsButtonRef} type="button" className="terminal-icon-button" aria-label="Chart settings" title="Chart settings" onClick={() => { setPriceScaleMenuPosition(null); setChartSettingsInitialCategory("canvas"); chartSettings.open(); }}><Settings2 size={16} /></button>
           <button type="button" className="terminal-icon-button" aria-label="Notifications" title="Notifications"><Bell size={16} /></button>
         </div>
       </header>
@@ -320,6 +324,14 @@ export function TradingWorkspace() {
                 showVolume={showVolume}
                 visibleBars={CHART_RANGES.find((item) => item.id === chartRange)?.bars}
                 settings={chartSettings.settings}
+                onPriceScaleContextMenu={(position) => {
+                  const menuWidth = 250;
+                  const menuHeight = 470;
+                  setPriceScaleMenuPosition({
+                    x: Math.max(8, Math.min(position.x, window.innerWidth - menuWidth - 8)),
+                    y: Math.max(8, Math.min(position.y, window.innerHeight - menuHeight - 8)),
+                  });
+                }}
               />
             ) : null}
             {chartSettings.settings.canvas.watermark.visible && chartSettings.settings.canvas.watermark.mode === "atlas" ? (
@@ -357,7 +369,7 @@ export function TradingWorkspace() {
             <button type="button" className={activeRightPanel === "watchlist" ? "right-rail-button active" : "right-rail-button"} aria-label="Watchlist and symbol details" onClick={() => setActiveRightPanel("watchlist")}><AlignJustify size={17} /></button>
             <button type="button" className={activeRightPanel === "details" ? "right-rail-button active" : "right-rail-button"} aria-label="Market details" onClick={() => setActiveRightPanel("details")}><SquareStack size={17} /></button>
             <Link className="right-rail-button" href="/providers" aria-label="Provider catalogue"><Database size={17} /></Link>
-            <button type="button" className="right-rail-button" aria-label="Help and keyboard shortcuts" onClick={() => setNotification("Keyboard shortcuts: / opens market search · Esc closes dialogs.")}><CircleHelp size={17} /></button>
+            <button type="button" className="right-rail-button" aria-label="Help and keyboard shortcuts" onClick={() => setNotification("Keyboard shortcuts: / opens market search · Shift+F10 opens the price-scale menu when the chart is focused · Esc closes dialogs.")}><CircleHelp size={17} /></button>
             <div className="right-rail-spacer" />
             <button type="button" className="right-rail-button" aria-label="Workspace settings" onClick={() => setNotification("Workspace settings are coming in a later iteration.")}><SlidersHorizontal size={17} /></button>
           </div>
@@ -382,10 +394,25 @@ export function TradingWorkspace() {
       </footer>
 
       {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}
+      {priceScaleMenuPosition && !chartSettings.draft ? (
+        <PriceScaleContextMenu
+          settings={chartSettings.settings}
+          position={priceScaleMenuPosition}
+          submenuSide={priceScaleMenuPosition.x > window.innerWidth - 450 ? "left" : "right"}
+          onUpdate={chartSettings.updateApplied}
+          onClose={() => setPriceScaleMenuPosition(null)}
+          onOpenSettings={() => {
+            setPriceScaleMenuPosition(null);
+            setChartSettingsInitialCategory("scales");
+            chartSettings.open();
+          }}
+        />
+      ) : null}
       {chartSettings.draft ? (
         <ChartSettingsDialog
           draft={chartSettings.draft}
           persistenceWarning={chartSettings.persistenceWarning}
+          initialCategory={chartSettingsInitialCategory}
           onChange={chartSettings.updateDraft}
           onApply={() => {
             chartSettings.apply();

@@ -5,6 +5,7 @@ export type ChartSettingsVersion = typeof CHART_SETTINGS_VERSION;
 export type ChartScaleMode = "normal" | "percentage" | "indexed-to-100" | "logarithmic";
 export type ChartLineStyle = "solid" | "dashed" | "dotted";
 export type ChartVisibilityMode = "always" | "hover" | "hidden";
+export type ChartSettingsCategory = "symbol" | "statusLine" | "scales" | "canvas" | "trading" | "alerts" | "events";
 export type ChartPrecision = "auto" | number;
 
 export interface CandleDirectionColors {

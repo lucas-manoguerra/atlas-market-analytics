@@ -7,6 +7,7 @@ describe("chart time formatters", () => {
     expect(formatChartTime(timestamp as never, "America/Argentina/Buenos_Aires")).toContain("12:30");
     expect(formatChartTime(timestamp as never, "UTC")).toContain("15:30");
     expect(formatChartTick(timestamp as never, "UTC")).toContain("Dec");
+    expect(formatChartTick(timestamp as never, "UTC", "en-US", false)).not.toContain("15:30");
   });
 
   it("includes UTC and available IANA zones", () => {

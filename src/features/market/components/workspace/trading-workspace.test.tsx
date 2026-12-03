@@ -1,7 +1,7 @@
 "use client";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TradingWorkspace } from "./trading-workspace";
 import { useDashboardStore } from "@/store/dashboard-store";
@@ -37,7 +37,9 @@ vi.mock("@/features/market/hooks/use-market-data", () => ({
 }));
 
 vi.mock("@/features/market/components/candlestick-chart", () => ({
-  CandlestickChart: () => null,
+  CandlestickChart: ({ onPriceScaleContextMenu }: { onPriceScaleContextMenu?: (position: { x: number; y: number }) => void }) => (
+    <button type="button" aria-label="Test price axis" onContextMenu={(event) => { event.preventDefault(); onPriceScaleContextMenu?.({ x: 500, y: 200 }); }} />
+  ),
 }));
 
 describe("TradingWorkspace provider selection", () => {
@@ -70,6 +72,23 @@ describe("TradingWorkspace provider selection", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "Chart settings" })).not.toBeInTheDocument();
     expect(settingsButton).toHaveFocus();
+  });
+
+  it("persists price-axis context actions and opens the Scales settings category", async () => {
+    const user = userEvent.setup();
+    render(<TradingWorkspace />);
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Test price axis" }));
+    expect(screen.getByRole("menu", { name: "Price scale options" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: /Percentage/ }));
+    expect(JSON.parse(localStorage.getItem("atlas.chart-settings") ?? "{}")).toMatchObject({
+      scales: { price: { mode: "percentage" } },
+    });
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Test price axis" }));
+    await user.click(screen.getByRole("menuitem", { name: /More settings/ }));
+    expect(screen.getByRole("dialog", { name: "Chart settings" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Price scale" })).toBeInTheDocument();
   });
 
   it("allows switching to the deterministic Atlas Demo feed", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -30,6 +30,7 @@ interface CandlestickChartProps {
   showVolume?: boolean;
   visibleBars?: number;
   settings: ChartSettings;
+  onPriceScaleContextMenu?: (position: { x: number; y: number }) => void;
 }
 
 
@@ -66,6 +67,7 @@ export function CandlestickChart({
   showVolume = true,
   visibleBars,
   settings,
+  onPriceScaleContextMenu,
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -250,11 +252,11 @@ export function CandlestickChart({
         visible: settings.scales.time.visible,
         timeVisible: settings.scales.time.showTime,
         borderColor,
-        tickMarkFormatter: (time: Time) => formatChartTick(time, timeZone),
+        tickMarkFormatter: (time: Time) => formatChartTick(time, timeZone, "en-US", settings.scales.time.showTime),
       },
       localization: {
         locale: "en-US",
-        timeFormatter: (time: Time) => formatChartTime(time, timeZone),
+        timeFormatter: (time: Time) => formatChartTime(time, timeZone, "en-US", settings.scales.time.showTime),
         priceFormatter,
       },
     });
@@ -340,12 +342,46 @@ export function CandlestickChart({
     volumeSeriesRef.current?.applyOptions({ visible: showVolume });
   }, [mode, showSma, showVolume]);
 
+  const openPriceScaleMenuAtKeyboard = () => {
+    const container = containerRef.current;
+    const chart = chartRef.current;
+    if (!container || !chart || !settings.scales.price.visible || !onPriceScaleContextMenu) return;
+    const bounds = container.getBoundingClientRect();
+    const scaleWidth = chart.priceScale(settings.scales.price.position).width();
+    const x = settings.scales.price.position === "right" ? bounds.right - scaleWidth / 2 : bounds.left + scaleWidth / 2;
+    onPriceScaleContextMenu({ x, y: bounds.top + Math.min(100, bounds.height / 3) });
+  };
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      openPriceScaleMenuAtKeyboard();
+    }
+  };
+
+  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const container = containerRef.current;
+    const chart = chartRef.current;
+    if (!container || !chart || !settings.scales.price.visible || !onPriceScaleContextMenu) return;
+    const bounds = container.getBoundingClientRect();
+    const scaleWidth = chart.priceScale(settings.scales.price.position).width();
+    const onPriceScale = settings.scales.price.position === "right"
+      ? event.clientX >= bounds.right - scaleWidth
+      : event.clientX <= bounds.left + scaleWidth;
+    if (!onPriceScale) return;
+    event.preventDefault();
+    onPriceScaleContextMenu({ x: event.clientX, y: event.clientY });
+  };
+
   return (
     <div
       ref={containerRef}
       className="candlestick-chart"
       role="img"
       aria-label={`${mode === "candles" ? "Candlestick" : "Line"} chart for ${symbol}, showing ${candles.length} data points`}
+      onContextMenu={handleContextMenu}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
     />
   );
 }
