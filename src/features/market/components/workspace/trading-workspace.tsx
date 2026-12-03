@@ -138,6 +138,11 @@ export function TradingWorkspace() {
   const isAlphaVantageAvailable = (instrument.productType === "equity" || instrument.productType === "etf") && providerId === "alpha-vantage";
   const isCapitalComAvailable = instrument.productType === "cfd" && providerId === "capital-com";
   const isOandaAvailable = instrument.productType === "cfd" && providerId === "oanda-v20";
+  const isExchangeStreamAvailable = instrument.productType === "spot"
+    ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"].includes(providerId)
+    : instrument.productType === "perpetual"
+      ? ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"].includes(providerId)
+      : false;
   const isMockAvailable = MARKET_SYMBOLS.some((symbol) => symbol === selectedSymbol);
   const selectedProvider = getMarketDataProviderOption(providerId);
   const selectedProviderOption = MARKET_DATA_PROVIDER_OPTIONS.find((option) => option.id === providerId);
@@ -255,7 +260,7 @@ export function TradingWorkspace() {
           {isPublicProvider && marketSnapshot ? <span className="subbar-quote-currency">QUOTE: {quoteCurrency}</span> : null}
         </div>
         <span className="subbar-separator" />
-        <span className="subbar-live"><span /> {isPublicProvider ? (isCapitalComAvailable || isOandaAvailable ? streamStatus === "live" ? "LIVE STREAM" : streamStatus === "error" ? "STREAM UNAVAILABLE" : "CONNECTING LIVE FEED" : marketSnapshot ? "PUBLIC MARKET DATA" : `CONNECTING ${selectedProvider.displayName.toUpperCase()}`) : "SIMULATED DATA"}</span>
+        <span className="subbar-live"><span /> {isPublicProvider ? (isExchangeStreamAvailable || isCapitalComAvailable || isOandaAvailable ? streamStatus === "live" ? "LIVE STREAM" : marketSnapshot ? "PUBLIC MARKET DATA" : streamStatus === "error" ? "STREAM UNAVAILABLE" : "CONNECTING LIVE FEED" : marketSnapshot ? "PUBLIC MARKET DATA" : `CONNECTING ${selectedProvider.displayName.toUpperCase()}`) : "SIMULATED DATA"}</span>
         <div className="subbar-spacer" />
         <button className="subbar-action" type="button" onClick={() => setNotification("Alert builder is part of the next analysis module.")}><Bell size={13} /> Alert</button>
         <button className="subbar-action" type="button" onClick={() => setNotification("Snapshot export will be enabled with workspace persistence.")}><Maximize2 size={13} /> Snapshot</button>
@@ -365,7 +370,7 @@ export function TradingWorkspace() {
 
       <footer className="terminal-statusbar">
         <span><span className="terminal-status-dot" /> {notification}</span>
-        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} ${(isCapitalComAvailable || isOandaAvailable) && streamStatus === "live" ? "STREAM" : "DATA"}` : "SIMULATED DATA"}</span><span>UTC</span></span>
+        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} ${(isExchangeStreamAvailable || isCapitalComAvailable || isOandaAvailable) && streamStatus === "live" ? "STREAM" : "DATA"}` : "SIMULATED DATA"}</span><span>UTC</span></span>
       </footer>
 
       {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}

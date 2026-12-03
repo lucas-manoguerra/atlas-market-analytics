@@ -16,7 +16,7 @@ export function MarketWatchlist() {
   const setSelectedSymbol = useDashboardStore((state) => state.setSelectedSymbol);
   const setSelectedInstrument = useDashboardStore((state) => state.setSelectedInstrument);
   const { data } = useMarketData();
-  const { quote: streamQuote } = useMarketStream();
+  const { quote: streamQuote, quotes: streamQuotes, providerStatuses } = useMarketStream();
   const selectedProvider = getMarketDataProviderOption(providerId);
   const isPublicProvider = providerId !== "mock";
 
@@ -98,11 +98,17 @@ export function MarketWatchlist() {
           <button type="button" aria-label="More symbol details"><Ellipsis size={15} /></button>
         </div>
         {[selectedInstrument].filter((instrument) => instrument.symbol === selectedSymbol).map((instrument) => {
+          const hasExchangeStream = instrument.productType === "spot"
+            ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"].includes(providerId)
+            : instrument.productType === "perpetual"
+              ? ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"].includes(providerId)
+              : false;
           const selectedSnapshot = data?.symbol === selectedSymbol && data.providerId === providerId && data.productType === instrument.productType &&
             (!(instrument.productType === "equity" || instrument.productType === "etf" || instrument.productType === "commodity") || data.exchange === instrument.exchange && data.marketRegion === instrument.marketRegion) &&
             (instrument.productType !== "cfd" || data.exchange === instrument.exchange && data.providerSymbol === instrument.providerSymbol)
             ? data : undefined;
-          const matchingStreamQuote = streamQuote?.symbol === (instrument.providerSymbol ?? instrument.symbol) ? streamQuote : null;
+          const matchingStreamQuote = streamQuote && (instrument.productType === "spot" || instrument.productType === "perpetual" ||
+            streamQuote.symbol === (instrument.providerSymbol ?? instrument.symbol)) ? streamQuote : null;
           const liveInstrument = matchingStreamQuote
             ? { ...(selectedSnapshot ?? instrument), price: matchingStreamQuote.price }
             : selectedSnapshot ?? instrument;
@@ -126,12 +132,32 @@ export function MarketWatchlist() {
               {isPublicProvider ? (
                 <span className="watchlist-data-source-note">
                   {matchingStreamQuote
-                    ? `Live broker stream · Quote ${liveInstrument.quoteCurrency}`
+                    ? `${instrument.productType === "spot" || instrument.productType === "perpetual" ? "Live exchange stream" : "Live broker stream"} · Quote ${liveInstrument.quoteCurrency}`
                     : selectedSnapshot
                     ? `Public ${liveInstrument.productType} data · Quote ${liveInstrument.quoteCurrency} · Volume ${liveInstrument.volumeCurrency}`
                     : `Awaiting ${selectedProvider.displayName} · No live snapshot for this instrument`}
                 </span>
               ) : <span className="watchlist-data-source-note">Atlas Demo data</span>}
+              {hasExchangeStream ? (
+                <div className="watchlist-stream-venues" aria-label="Realtime exchange quotes">
+                  <strong>REALTIME EXCHANGES</strong>
+                  {(instrument.productType === "spot"
+                    ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"] as const
+                    : ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"] as const)
+                    .map((id) => {
+                      const venueQuote = streamQuotes.find((item) => item.providerId === id);
+                      const venueStatus = providerStatuses[id] ?? "connecting";
+                      const venueName = getMarketDataProviderOption(id).displayName;
+                      return (
+                        <div key={id}>
+                          <span>{venueName}</span>
+                          <b>{venueQuote ? formatCurrency(venueQuote.price, { currency: instrument.quoteCurrency, maximumFractionDigits: venueQuote.price >= 1 ? 2 : 8 }) : venueStatus === "reconnecting" ? "RECONNECTING" : "CONNECTING"}</b>
+                          <i className={venueQuote ? "live" : "pending"}>{venueQuote ? "LIVE" : venueStatus.toUpperCase()}</i>
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : null}
               <MarketReferenceLinks instrument={instrument} />
             </div>
           );

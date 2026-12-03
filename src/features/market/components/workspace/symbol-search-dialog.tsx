@@ -64,6 +64,8 @@ function marketInstrument(result: SymbolSearchResult): MarketInstrument | null {
     marketCap: 0,
     exchange: result.exchange || undefined,
     providerSymbol: result.providerSymbol,
+    baseAsset: result.baseAsset,
+    quoteAsset: result.quoteAsset,
     marketRegion: result.marketRegion,
   };
 }

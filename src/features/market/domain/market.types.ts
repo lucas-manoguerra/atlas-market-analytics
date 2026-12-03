@@ -35,6 +35,8 @@ export interface MarketInstrument {
   marketCap: number;
   exchange?: string;
   providerSymbol?: string;
+  baseAsset?: string;
+  quoteAsset?: string;
   marketRegion?: string;
 }
 

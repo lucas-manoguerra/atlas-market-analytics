@@ -1,13 +1,22 @@
 import type { MarketProductType } from "../domain/market.types";
-import type { MarketStreamQuote } from "../domain/market-stream.types";
+import type { MarketStreamConnectionStatus, MarketStreamQuote, StreamingProviderId } from "../domain/market-stream.types";
+import { isCryptoStreamingProviderId, streamExchangeMarketQuote, type ExchangeMarketStreamRequest } from "./exchange-market-stream";
 import { getCapitalComCredentials, getSharedCapitalComClient } from "./capital-com-client";
 import { getOandaV20Credentials, getSharedOandaV20Client } from "./oanda-v20-client";
 import { MarketDataProviderApiError, asRecord, readFiniteNumber } from "./public-market-data-utils";
 
-export interface MarketStreamRequest {
+export interface BrokerMarketStreamRequest {
   providerId: "capital-com" | "oanda-v20";
   productType: MarketProductType;
   symbol: string;
+}
+
+export type MarketStreamRequest = BrokerMarketStreamRequest | ExchangeMarketStreamRequest;
+
+export interface MarketStreamProviderStatus {
+  providerId: StreamingProviderId;
+  status: MarketStreamConnectionStatus;
+  error?: string;
 }
 
 export type MarketStreamEmit = (quote: MarketStreamQuote) => void;
@@ -168,16 +177,22 @@ export async function streamOandaQuote(
 
 interface ActiveMarketStream {
   controller: AbortController;
-  subscribers: Set<{ emit: MarketStreamEmit; onError: (error: Error) => void }>;
+  subscribers: Set<{
+    emit: MarketStreamEmit;
+    onError: (error: Error) => void;
+    onStatus: (status: MarketStreamProviderStatus) => void;
+  }>;
 }
 
 const activeMarketStreams = new Map<string, ActiveMarketStream>();
 const MAX_LOCAL_OANDA_STREAMS = 16;
+const MAX_LOCAL_EXCHANGE_STREAMS = 64;
 
 function subscribeMarketStream(
   request: MarketStreamRequest,
   emit: MarketStreamEmit,
   onError: (error: Error) => void,
+  onStatus: (status: MarketStreamProviderStatus) => void,
 ): () => void {
   const key = `${request.providerId}:${request.symbol}`;
   let active = activeMarketStreams.get(key);
@@ -187,17 +202,31 @@ function subscribeMarketStream(
       throw new MarketDataProviderApiError("OANDA v20 stream capacity reached on this server. Close another chart stream and retry.", 503);
     }
   }
+  if (!active && isCryptoStreamingProviderId(request.providerId)) {
+    const activeExchangeCount = [...activeMarketStreams.keys()].filter((streamKey) =>
+      streamKey.startsWith("binance-") || streamKey.startsWith("bybit-") ||
+      streamKey.startsWith("okx-") || streamKey.startsWith("bingx-"),
+    ).length;
+    if (activeExchangeCount >= MAX_LOCAL_EXCHANGE_STREAMS) {
+      throw new MarketDataProviderApiError("Public exchange stream capacity reached on this server. Close another chart session and retry.", 503);
+    }
+  }
   if (!active) {
     active = { controller: new AbortController(), subscribers: new Set() };
     activeMarketStreams.set(key, active);
     const current = active;
-    const upstream = request.providerId === "capital-com"
-      ? streamCapitalComQuote(request.symbol, (quote) => {
-        for (const subscriber of current.subscribers) subscriber.emit(quote);
-      }, current.controller.signal)
-      : streamOandaQuote(request.symbol, (quote) => {
-        for (const subscriber of current.subscribers) subscriber.emit(quote);
-      }, current.controller.signal);
+    const emitQuote = (quote: MarketStreamQuote) => {
+      for (const subscriber of current.subscribers) subscriber.emit(quote);
+    };
+    const emitStatus = (status: MarketStreamConnectionStatus, error?: string) => {
+      const update: MarketStreamProviderStatus = { providerId: request.providerId, status, ...(error ? { error } : {}) };
+      for (const subscriber of current.subscribers) subscriber.onStatus(update);
+    };
+    const upstream = isCryptoStreamingProviderId(request.providerId)
+      ? streamExchangeMarketQuote(request as ExchangeMarketStreamRequest, emitQuote, emitStatus, current.controller.signal)
+      : request.providerId === "capital-com"
+        ? streamCapitalComQuote(request.symbol, emitQuote, current.controller.signal)
+        : streamOandaQuote(request.symbol, emitQuote, current.controller.signal);
     void upstream.then(() => {
       if (!current.controller.signal.aborted) {
         const error = new MarketDataProviderApiError("The upstream market stream ended unexpectedly");
@@ -213,7 +242,7 @@ function subscribeMarketStream(
     });
   }
 
-  const subscriber = { emit, onError };
+  const subscriber = { emit, onError, onStatus };
   active.subscribers.add(subscriber);
   return () => {
     const current = activeMarketStreams.get(key);
@@ -226,7 +255,27 @@ function subscribeMarketStream(
   };
 }
 
+function subscribeMarketStreams(
+  requests: readonly MarketStreamRequest[],
+  emit: MarketStreamEmit,
+  onError: (error: Error) => void,
+  onStatus: (status: MarketStreamProviderStatus) => void,
+): () => void {
+  const unsubscribe: Array<() => void> = [];
+  try {
+    for (const request of requests) unsubscribe.push(subscribeMarketStream(request, emit, onError, onStatus));
+  } catch (error: unknown) {
+    for (const stop of unsubscribe) stop();
+    throw error;
+  }
+  return () => { for (const stop of unsubscribe) stop(); };
+}
+
 export function createMarketStreamResponse(request: MarketStreamRequest): Response {
+  return createMultiMarketStreamResponse([request]);
+}
+
+export function createMultiMarketStreamResponse(requests: readonly MarketStreamRequest[]): Response {
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let keepAlive: ReturnType<typeof setInterval> | null = null;
@@ -253,7 +302,12 @@ export function createMarketStreamResponse(request: MarketStreamRequest): Respon
       send(": atlas market stream connected\n\n");
       keepAlive = setInterval(() => send(": keepalive\n\n"), 15_000);
       try {
-        unsubscribe = subscribeMarketStream(request, (quote) => send(encodeSseQuote(quote)), fail);
+        unsubscribe = subscribeMarketStreams(
+          requests,
+          (quote) => send(encodeSseQuote(quote)),
+          fail,
+          (status) => send(`event: provider-status\ndata: ${JSON.stringify(status)}\n\n`),
+        );
       } catch (error: unknown) {
         fail(error instanceof Error ? error : new Error("Market stream failed"));
       }
