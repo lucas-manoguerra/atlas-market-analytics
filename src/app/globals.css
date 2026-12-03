@@ -1173,7 +1173,17 @@ a { color: inherit; text-decoration: none; }
 .symbol-dialog-trigger { display: none !important; }
 
 /* TradingView-inspired compact symbol picker proportions */
-.symbol-dialog-container { width: min(800px, calc(100vw - 32px)); }
+.symbol-dialog-container {
+  width: 50vw;
+  min-width: 400px;
+  max-width: calc(100vw - 32px);
+}
+@media (max-width: 431px) {
+  .symbol-dialog-container {
+    width: calc(100vw - 32px);
+    min-width: 0;
+  }
+}
 .symbol-dialog {
   max-height: min(76vh, 760px);
   border-radius: 20px;
