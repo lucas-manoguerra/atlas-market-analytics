@@ -5,9 +5,13 @@ import type { MarketDataProviderId } from "@/features/market/domain/market-data-
 
 const CRYPTO_MARKET_PROVIDER_IDS: readonly MarketDataProviderId[] = [
   "binance-spot",
+  "bybit-spot",
+  "okx-spot",
+  "bingx-spot",
   "binance-usdm-futures",
   "bybit-linear",
   "okx-swap",
+  "bingx-swap",
 ];
 
 interface DashboardState {

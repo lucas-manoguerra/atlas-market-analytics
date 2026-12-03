@@ -6,6 +6,7 @@ import { createBybitLinearAdapter } from "../bybit-linear-adapter";
 import { createOkxSpotAdapter } from "../okx-spot-adapter";
 import { createOkxSwapAdapter } from "../okx-swap-adapter";
 import { createBingxSwapAdapter } from "../bingx-swap-adapter";
+import { createBingxSpotAdapter } from "../bingx-spot-adapter";
 import type { MarketDataProvider, MarketDataRequest } from "../../domain/market-data-provider";
 
 const timestamp = Date.UTC(2026, 11, 1);
@@ -32,6 +33,11 @@ function fetchForInstrument(providerId: string, providerSymbol: string): typeof 
         ? response({ code: "0", data: [{ instId: providerSymbol, last: "0.25", open24h: "0.24", volCcy24h: "98765" }] })
         : response({ code: "0", data: [[String(timestamp), "0.2", "0.3", "0.19", "0.25", "123", "456", "98765", "1"]] });
     }
+    if (providerId === "bingx-spot") {
+      return url.pathname.endsWith("/ticker/24hr")
+        ? response({ code: 0, msg: "success", data: [{ symbol: providerSymbol, lastPrice: "0.25", priceChangePercent: "3.5", quoteVolume: "98765" }] })
+        : response({ code: 0, msg: "success", data: [[timestamp, "0.2", "0.3", "0.19", "0.25", "123", timestamp + 86_399_999, "98765"]] });
+    }
     return url.pathname.endsWith("/ticker")
       ? response({ code: 0, msg: "success", data: { symbol: providerSymbol, lastPrice: "0.25", priceChangePercent: "3.5", quoteVolume: "98765" } })
       : response({ code: 0, msg: "success", data: [{ time: timestamp, open: "0.2", high: "0.3", low: "0.19", close: "0.25", volume: "123" }] });
@@ -45,6 +51,7 @@ const cases: { name: string; providerId: string; symbol: string; productType: "s
   { name: "Bybit Linear", providerId: "bybit-linear", symbol: "DOGEUSDT", productType: "perpetual", exchange: "BYBIT", factory: createBybitLinearAdapter },
   { name: "OKX Spot", providerId: "okx-spot", symbol: "DOGE-USDT", productType: "spot", exchange: "OKX", factory: createOkxSpotAdapter },
   { name: "OKX Swap", providerId: "okx-swap", symbol: "DOGE-USDT-SWAP", productType: "perpetual", exchange: "OKX", factory: createOkxSwapAdapter },
+  { name: "BingX Spot", providerId: "bingx-spot", symbol: "DOGE-USDT", productType: "spot", exchange: "BINGX", factory: createBingxSpotAdapter },
   { name: "BingX Swap", providerId: "bingx-swap", symbol: "DOGE-USDT", productType: "perpetual", exchange: "BINGX", factory: createBingxSwapAdapter },
 ];
 
