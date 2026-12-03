@@ -1,5 +1,9 @@
 # Architecture Overview
 
+## Chart workspace appearance
+
+The chart workspace supports persistent light and dark themes. The browser-local preference is stored as `atlas.theme`; the dark theme is the default. Theme styling covers the workspace, chart chrome, watchlist, chart settings dialog, and price-scale context menu. Explicit chart canvas colors remain user-controlled. See [ADR 0020](../decisions/0020-chart-light-dark-theme.md).
+
 ## Application boundaries
 
 Atlas uses the Next.js App Router with feature-oriented modules. The intended dependency direction is:
