@@ -282,17 +282,17 @@ a { color: inherit; text-decoration: none; }
 
 .terminal-chart-column { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; background: #131722; }
 .terminal-chart-head {
-  display: grid;
+  display: flex;
   min-height: 70px;
-  flex: 0 0 70px;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(250px, 1.2fr);
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  padding: 0 15px;
+  gap: 14px;
+  padding: 10px 15px;
   border-bottom: 1px solid var(--tv-border-soft);
   background: #131722;
 }
-.terminal-chart-instrument { display: flex; min-width: 0; align-items: center; gap: 9px; }
+.terminal-chart-instrument { display: flex; min-width: 0; flex: 1 1 180px; align-items: center; gap: 9px; }
 .terminal-chart-coin, .watchlist-symbol-avatar {
   display: grid;
   width: 28px;
@@ -312,11 +312,15 @@ a { color: inherit; text-decoration: none; }
 .terminal-chart-instrument > div small { overflow: hidden; color: #777b87; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .terminal-favorite { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 4px; background: transparent; color: #777b87; cursor: pointer; }
 .terminal-favorite:hover { background: var(--tv-hover); color: #e6c46e; }
-.terminal-price-summary { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.terminal-price-summary { display: flex; flex: 0 0 auto; align-items: baseline; gap: 10px; white-space: nowrap; }
 .terminal-price-summary strong { color: #f0f3fa; font-size: 16px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .terminal-price-summary span { font-size: 11px; font-weight: 650; }
-.terminal-ohlc { display: flex; justify-content: flex-end; gap: 12px; color: #8e929e; font-size: 9px; white-space: nowrap; }
+.terminal-ohlc { display: flex; flex: 0 0 auto; justify-content: flex-end; gap: 12px; margin-left: auto; color: #8e929e; font-size: 9px; white-space: nowrap; }
 .terminal-ohlc b { margin-left: 3px; color: #c9ccd4; font-weight: 550; font-variant-numeric: tabular-nums; }
+.terminal-status-timeframe { align-self: center; padding: 4px 6px; border: 1px solid #343b49; border-radius: 4px; color: #aeb9cb; font-size: 9px; font-weight: 650; white-space: nowrap; }
+.terminal-status-metric { display: grid; flex: 0 0 auto; gap: 3px; white-space: nowrap; }
+.terminal-status-metric small { color: #777f8f; font-size: 8px; letter-spacing: .06em; }
+.terminal-status-metric b { color: #c9d0dc; font-size: 10px; font-weight: 550; font-variant-numeric: tabular-nums; }
 .terminal-chart-stage { position: relative; min-height: 260px; flex: 1; background: #131722; }
 .candlestick-chart { width: 100%; height: 100%; }
 .chart-provider-watermark { position: absolute; bottom: 9px; left: 11px; padding: 3px 5px; border-radius: 3px; background: transparent; color: #747986; font-size: 8px; font-weight: 750; letter-spacing: .08em; pointer-events: none; }
@@ -502,7 +506,7 @@ a { color: inherit; text-decoration: none; }
   .terminal-right-dock { width: 318px; min-width: 288px; flex-basis: 318px; }
   .terminal-topbar { gap: 6px; padding: 0 8px; }
   .terminal-toolbar-button { padding: 0 6px; }
-  .terminal-chart-head { grid-template-columns: minmax(150px,1fr) auto; }
+  .terminal-chart-head { gap: 10px; }
   .terminal-ohlc { display: none; }
   .provider-cards-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
@@ -532,9 +536,10 @@ a { color: inherit; text-decoration: none; }
   .drawing-toolbar { width: 37px; flex-basis: 37px; padding-left: 2px; padding-right: 2px; }
   .drawing-tool { width: 30px; height: 31px; }
   .terminal-right-dock { display: none; }
-  .terminal-chart-head { min-height: 58px; flex-basis: 58px; grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 0 9px; }
+  .terminal-chart-head { min-height: 58px; gap: 8px; padding: 8px 9px; }
   .terminal-chart-instrument > div small { max-width: 130px; }
   .terminal-price-summary { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .terminal-status-metric { display: none; }
   .terminal-price-summary strong { font-size: 14px; }
   .chart-range-presets > span { display: none; }
   .bottom-panel-tab { padding: 0 7px; font-size: 8px; }

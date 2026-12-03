@@ -91,6 +91,28 @@ describe("TradingWorkspace provider selection", () => {
     expect(screen.getByRole("heading", { name: "Price scale" })).toBeInTheDocument();
   });
 
+  it("applies Status Line visibility preferences to live chart header fields", async () => {
+    const user = userEvent.setup();
+    render(<TradingWorkspace />);
+
+    await user.click(screen.getByRole("button", { name: "Indicators" }));
+    await user.click(screen.getByRole("checkbox", { name: /Moving average/ }));
+    expect(screen.getByText("SMA 20")).toBeInTheDocument();
+    expect(screen.getByText("VOL 24H")).toBeInTheDocument();
+    expect(document.querySelector(".terminal-ohlc")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Chart settings" }));
+    await user.click(screen.getByRole("button", { name: "Status line" }));
+    await user.click(screen.getByRole("checkbox", { name: "OHLC values" }));
+    await user.click(screen.getByRole("checkbox", { name: "24-hour volume" }));
+    await user.click(screen.getByRole("checkbox", { name: "Active indicator values" }));
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(document.querySelector(".terminal-ohlc")).not.toBeInTheDocument();
+    expect(screen.queryByText("VOL 24H")).not.toBeInTheDocument();
+    expect(screen.queryByText("SMA 20")).not.toBeInTheDocument();
+  });
+
   it("allows switching to the deterministic Atlas Demo feed", async () => {
     const user = userEvent.setup();
     render(<TradingWorkspace />);

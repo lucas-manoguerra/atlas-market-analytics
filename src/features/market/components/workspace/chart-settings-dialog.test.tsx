@@ -49,6 +49,18 @@ describe("ChartSettingsDialog", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ symbol: expect.objectContaining({ timeZone: "America/New_York" }) }));
   });
 
+  it("exposes the six independently configurable status-line fields", async () => {
+    const user = userEvent.setup();
+    const settings = createDefaultChartSettings();
+    const onChange = vi.fn();
+    render(<ChartSettingsDialog draft={settings} persistenceWarning={null} initialCategory="statusLine" onChange={onChange} onApply={vi.fn()} onCancel={vi.fn()} />);
+
+    const fields = ["Symbol and instrument name", "Selected timeframe", "OHLC values", "Price change percentage", "24-hour volume", "Active indicator values"];
+    for (const field of fields) expect(screen.getByRole("checkbox", { name: field })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "OHLC values" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ statusLine: expect.objectContaining({ showOhlc: false }) }));
+  });
+
   it("exposes functional price, time and grid scale controls", async () => {
     const user = userEvent.setup();
     const settings = createDefaultChartSettings();
