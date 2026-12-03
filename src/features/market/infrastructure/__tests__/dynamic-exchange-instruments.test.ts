@@ -55,6 +55,16 @@ const cases: { name: string; providerId: string; symbol: string; productType: "s
   { name: "BingX Swap", providerId: "bingx-swap", symbol: "DOGE-USDT", productType: "perpetual", exchange: "BINGX", factory: createBingxSwapAdapter },
 ];
 
+const usdcCases: typeof cases = [
+  { name: "Binance Spot USDC", providerId: "binance-spot", symbol: "DOGEUSDC", productType: "spot", exchange: "BINANCE", factory: createBinanceSpotAdapter },
+  { name: "Binance USDⓈ-M USDC", providerId: "binance-usdm-futures", symbol: "DOGEUSDC", productType: "perpetual", exchange: "BINANCE", factory: createBinanceUsdmFuturesAdapter },
+  { name: "Bybit Spot USDC", providerId: "bybit-spot", symbol: "DOGEUSDC", productType: "spot", exchange: "BYBIT", factory: createBybitSpotAdapter },
+  { name: "Bybit Linear USDC", providerId: "bybit-linear", symbol: "DOGEPERP", productType: "perpetual", exchange: "BYBIT", factory: createBybitLinearAdapter },
+  { name: "OKX Spot USDC", providerId: "okx-spot", symbol: "DOGE-USDC", productType: "spot", exchange: "OKX", factory: createOkxSpotAdapter },
+  { name: "BingX Spot USDC", providerId: "bingx-spot", symbol: "DOGE-USDC", productType: "spot", exchange: "BINGX", factory: createBingxSpotAdapter },
+  { name: "BingX Swap USDC", providerId: "bingx-swap", symbol: "DOGE-USDC", productType: "perpetual", exchange: "BINGX", factory: createBingxSwapAdapter },
+];
+
 describe("dynamic exchange instruments", () => {
   it.each(cases)("rejects non-USDT quotes and malformed provider symbols on $name", ({ symbol, productType, exchange, factory }) => {
     const adapter = factory(vi.fn<typeof fetch>());
@@ -64,6 +74,31 @@ describe("dynamic exchange instruments", () => {
 
     expect(adapter.supportsSymbol?.({ ...request, quoteCurrency: "USD" })).toBe(false);
     expect(adapter.supportsSymbol?.({ ...request, providerSymbol: "DOGE&apikey=secret" })).toBe(false);
+  });
+
+  it.each(usdcCases)("accepts and normalizes USDC markets on $name", async ({ providerId, symbol, productType, exchange, factory }) => {
+    const fetcher = fetchForInstrument(providerId, symbol);
+    const adapter = factory(fetcher);
+    const request: MarketDataRequest = {
+      symbol, providerSymbol: symbol, name: "DOGE / USDC", exchange, productType, quoteCurrency: "USDC", timeframe: "1D",
+    };
+
+    expect(adapter.supportsSymbol?.(request)).toBe(true);
+    expect(adapter.supportsSymbol?.({ ...request, quoteCurrency: "USDT" })).toBe(false);
+    const snapshot = await adapter.getSnapshot(request);
+    expect(snapshot).toMatchObject({
+      symbol, providerId, providerSymbol: symbol, exchange, productType,
+      quoteCurrency: "USDC", volumeCurrency: "USDC", price: 0.25,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps OKX USDC-settled perpetuals unsupported until an active linear USDC contract is listed", () => {
+    const adapter = createOkxSwapAdapter(vi.fn<typeof fetch>());
+    expect(adapter.supportsSymbol?.({
+      symbol: "DOGE-USDC-SWAP", providerSymbol: "DOGE-USDC-SWAP", exchange: "OKX",
+      productType: "perpetual", quoteCurrency: "USDC", timeframe: "1D",
+    })).toBe(false);
   });
 
   it.each(cases)("opens a non-canonical DOGE instrument on $name", async ({ providerId, symbol, productType, exchange, factory }) => {

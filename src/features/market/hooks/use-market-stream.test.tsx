@@ -68,6 +68,24 @@ describe("useMarketStream multi-exchange subscriptions", () => {
     expect(source.closed).toBe(false);
   });
 
+  it("subscribes only to venues with verified USDC perpetual support", () => {
+    useDashboardStore.setState({
+      selectedSymbol: "BTCUSDC.P",
+      providerId: "binance-usdm-futures",
+      selectedInstrument: {
+        ...MARKET_CATALOG[0], symbol: "BTCUSDC.P", ticker: "BTCUSDC.P", productType: "perpetual",
+        exchange: "BINANCE", providerSymbol: "BTCUSDC", baseAsset: "BTC", quoteAsset: "USDC",
+        quoteCurrency: "USDC", volumeCurrency: "USDC",
+      },
+    });
+    renderHook(() => useMarketStream());
+    const source = FakeEventSource.instances[0];
+    if (!source) throw new Error("EventSource was not initialized");
+    const params = new URL(source.url, "http://localhost").searchParams;
+    expect(params.get("providers")).toBe("binance-usdm-futures,bybit-linear,bingx-swap");
+    expect(params.get("quoteAsset")).toBe("USDC");
+  });
+
   it("closes all exchange subscriptions when the selected instrument changes to a non-streamed asset", () => {
     const { rerender } = renderHook(() => useMarketStream());
     const source = FakeEventSource.instances[0];

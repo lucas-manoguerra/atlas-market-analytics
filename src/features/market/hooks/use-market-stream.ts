@@ -23,10 +23,20 @@ interface MarketStreamResult extends MarketStreamState {
   status: MarketStreamStatus;
 }
 
+const NO_EXCHANGE_PROVIDER_IDS: readonly StreamingProviderId[] = [];
+
 const EXCHANGE_PROVIDER_IDS = {
   spot: ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"],
   perpetual: ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"],
-} as const satisfies Record<"spot" | "perpetual", readonly StreamingProviderId[]>;
+  perpetualUsdc: ["binance-usdm-futures", "bybit-linear", "bingx-swap"],
+} as const satisfies Record<"spot" | "perpetual" | "perpetualUsdc", readonly StreamingProviderId[]>;
+
+function exchangeProvidersForSelection(productType: string, quoteAsset: string): readonly StreamingProviderId[] {
+  if (quoteAsset !== "USDT" && quoteAsset !== "USDC") return [];
+  if (productType === "spot") return EXCHANGE_PROVIDER_IDS.spot;
+  if (productType === "perpetual") return quoteAsset === "USDC" ? EXCHANGE_PROVIDER_IDS.perpetualUsdc : EXCHANGE_PROVIDER_IDS.perpetual;
+  return NO_EXCHANGE_PROVIDER_IDS;
+}
 
 const INITIAL_STATE: MarketStreamState = { key: null, quotes: [], providerStatuses: {}, error: null };
 
@@ -55,9 +65,8 @@ export function useMarketStream(): MarketStreamResult {
   const selectedInstrument = useDashboardStore((state) => state.selectedInstrument);
   const selectedSymbol = useDashboardStore((state) => state.selectedSymbol);
   const providerId = useDashboardStore((state) => state.providerId);
-  const cryptoProviders: readonly StreamingProviderId[] = selectedInstrument.productType === "spot"
-    ? EXCHANGE_PROVIDER_IDS.spot
-    : selectedInstrument.productType === "perpetual" ? EXCHANGE_PROVIDER_IDS.perpetual : [];
+  const quoteAsset = selectedInstrument.quoteAsset ?? (selectedInstrument.quoteCurrency === "USD" ? "USDT" : selectedInstrument.quoteCurrency);
+  const cryptoProviders = exchangeProvidersForSelection(selectedInstrument.productType, quoteAsset);
   const isCryptoStreamingEnabled = cryptoProviders.includes(providerId as StreamingProviderId);
   const isBrokerInstrument = selectedInstrument.productType === "cfd" && (providerId === "capital-com" || providerId === "oanda-v20");
   const selectedBrokerProviderId = isBrokerInstrument ? providerId : null;
@@ -67,7 +76,6 @@ export function useMarketStream(): MarketStreamResult {
     const quote = selectedInstrument.quoteCurrency === "USD" ? "USD" : selectedInstrument.quoteCurrency;
     return ticker.toUpperCase().endsWith(quote) ? ticker.slice(0, -quote.length).replace(/[-/]$/, "") : selectedInstrument.name.split("/")[0]?.trim() ?? "";
   })();
-  const quoteAsset = selectedInstrument.quoteAsset ?? (selectedInstrument.quoteCurrency === "USD" ? "USDT" : selectedInstrument.quoteCurrency);
   const cryptoKey = `${selectedInstrument.productType}:${baseAsset}:${quoteAsset}`;
   const streamKey = isCryptoStreamingEnabled ? cryptoKey : isBrokerInstrument
     ? `${providerId}:${selectedInstrument.providerSymbol ?? selectedSymbol}` : null;
@@ -79,7 +87,7 @@ export function useMarketStream(): MarketStreamResult {
 
     const params = new URLSearchParams();
     const providers: readonly StreamingProviderId[] = isCryptoStreamingEnabled
-      ? EXCHANGE_PROVIDER_IDS[selectedInstrument.productType as "spot" | "perpetual"]
+      ? cryptoProviders
       : [selectedBrokerProviderId as StreamingProviderId];
     if (isCryptoStreamingEnabled) {
       params.set("providers", providers.join(","));
@@ -150,12 +158,12 @@ export function useMarketStream(): MarketStreamResult {
     });
 
     return () => source.close();
-  }, [baseAsset, isCryptoStreamingEnabled, quoteAsset, selectedBrokerProviderId, selectedBrokerSymbol, selectedInstrument.productType, streamKey]);
+  }, [baseAsset, cryptoProviders, isCryptoStreamingEnabled, quoteAsset, selectedBrokerProviderId, selectedBrokerSymbol, selectedInstrument.productType, streamKey]);
 
   if (!streamKey) return { ...INITIAL_STATE, quote: null, status: "disabled" };
   if (typeof EventSource === "undefined") return { ...INITIAL_STATE, key: streamKey, quote: null, status: "error", error: "This browser does not support live market streaming" };
   const current = state.key === streamKey ? state : initialStreamState(streamKey, isCryptoStreamingEnabled
-    ? EXCHANGE_PROVIDER_IDS[selectedInstrument.productType as "spot" | "perpetual"]
+    ? cryptoProviders
     : [providerId as StreamingProviderId]);
   const quote = current.quotes.find((item) => item.providerId === providerId) ?? null;
   const selectedStatus = providersForSelection(providerId) ? current.providerStatuses[providerId as StreamingProviderId] : undefined;

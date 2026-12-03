@@ -28,6 +28,16 @@ interface ProviderDirectory {
 }
 
 const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap"]);
+const LIVE_QUOTE_CURRENCIES: Readonly<Record<string, readonly string[]>> = {
+  "binance-spot": ["USDT", "USDC"],
+  "binance-usdm-futures": ["USDT", "USDC"],
+  "bybit-spot": ["USDT", "USDC"],
+  "bybit-linear": ["USDT", "USDC"],
+  "okx-spot": ["USDT", "USDC"],
+  "okx-swap": ["USDT"],
+  "bingx-spot": ["USDT", "USDC"],
+  "bingx-swap": ["USDT", "USDC"],
+};
 const BINANCE_QUOTES = [
   "USDT", "USDC", "FDUSD", "TUSD", "USDP", "BUSD", "USD", "EUR", "TRY", "BRL",
   "BTC", "ETH", "BNB", "FDUSD", "DAI", "AUD", "GBP", "JPY", "RUB", "BIDR",
@@ -81,7 +91,7 @@ function createResult(
     : providerId === "alpha-vantage"
       ? Boolean(process.env.ALPHA_VANTAGE_API_KEY) && process.env.ALPHA_VANTAGE_USAGE === "personal" &&
         (productType === "equity" || productType === "etf" || productType === "forex")
-      : quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId) &&
+      : LIVE_FEED_PROVIDERS.has(providerId) && LIVE_QUOTE_CURRENCIES[providerId]?.includes(quoteAsset) === true &&
       ((productType === "spot" && ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"].includes(providerId)) ||
         (productType === "perpetual" && ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"].includes(providerId)));
   return {

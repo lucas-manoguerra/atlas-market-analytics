@@ -67,7 +67,12 @@ function parseTicker(payload: unknown, expectedSymbol: string) {
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BINGX_SYMBOLS[request.symbol as keyof typeof BINGX_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol) ? providerSymbol : null;
+  if (!providerSymbol) return null;
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT");
+  return (
+    (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol)) ||
+    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}-USDC$/.test(providerSymbol))
+  ) ? providerSymbol : null;
 }
 
 export function createBingxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -79,14 +84,12 @@ export function createBingxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch)
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "spot" && request.exchange === "BINGX" && resolveSymbol(request) !== null &&
-        (!request.quoteCurrency || request.quoteCurrency === "USDT");
+      return request.productType === "spot" && request.exchange === "BINGX" && resolveSymbol(request) !== null;
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
       if (!providerSymbol || (request.exchange && request.exchange !== "BINGX") ||
-        (request.productType && request.productType !== "spot") ||
-        (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+        (request.productType && request.productType !== "spot")) {
         throw new MarketDataProviderApiError(`BingX Spot does not support ${request.symbol}`, 422);
       }
 
@@ -110,8 +113,8 @@ export function createBingxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch)
           ticker: providerSymbol,
           exchange: "BINGX",
           productType: "spot",
-          quoteCurrency: request.quoteCurrency ?? "USDT",
-          volumeCurrency: "USDT",
+          quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT"),
+          volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT"),
         }),
         providerId: "bingx-spot",
         price: ticker.price,

@@ -106,7 +106,46 @@ describe("market symbol directory", () => {
     ]));
   });
 
-  it("keeps BingX Spot pairs with unsupported quote assets catalogue-only", async () => {
+  it("marks only validated USDC quote families as live across exchange directories", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      let payload: unknown;
+      if (url.hostname === "data-api.binance.vision") {
+        payload = [{ symbol: "BTCUSDC", price: "65000" }];
+      } else if (url.hostname === "fapi.binance.com") {
+        payload = { symbols: [{ symbol: "BTCUSDC", baseAsset: "BTC", quoteAsset: "USDC", status: "TRADING", contractType: "PERPETUAL" }] };
+      } else if (url.hostname === "api.bybit.com") {
+        const category = url.searchParams.get("category");
+        payload = { retCode: 0, result: { list: [category === "linear"
+          ? { symbol: "BTCPERP", baseCoin: "BTC", quoteCoin: "USDC", settleCoin: "USDC", status: "Trading", contractType: "LinearPerpetual" }
+          : { symbol: "BTCUSDC", baseCoin: "BTC", quoteCoin: "USDC", status: "Trading" }], nextPageCursor: "" } };
+      } else if (url.hostname === "www.okx.com" && url.searchParams.get("instType") === "SPOT") {
+        payload = { code: "0", data: [{ instId: "BTC-USDC", baseCcy: "BTC", quoteCcy: "USDC", state: "live" }] };
+      } else if (url.hostname === "www.okx.com") {
+        payload = { code: "0", data: [{ instId: "BTC-USDC-SWAP", ctValCcy: "BTC", state: "live" }] };
+      } else if (url.hostname === "open-api.bingx.com" && url.pathname.includes("/spot/")) {
+        payload = { code: 0, data: { symbols: [{ symbol: "BTC-USDC", status: 1 }] } };
+      } else {
+        payload = { code: 0, data: [{ symbol: "BTC-USDC", asset: "BTC", currency: "USDC", status: 1 }] };
+      }
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=BTC"));
+    const payload = await response.json() as { results: Array<{ providerId: string; providerSymbol: string; quoteAsset: string; feedAvailable: boolean; feedLabel: string }> };
+
+    expect(response.status).toBe(200);
+    expect(payload.results).toHaveLength(8);
+    expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(7);
+    expect(payload.results.filter((item) => !item.feedAvailable)).toEqual([
+      expect.objectContaining({ providerId: "okx-swap", providerSymbol: "BTC-USDC-SWAP", quoteAsset: "USDC", feedLabel: "CATALOG" }),
+    ]);
+    expect(payload.results.filter((item) => item.feedAvailable).every((item) => item.quoteAsset === "USDC" && item.feedLabel === "LIVE")).toBe(true);
+    expect(payload.results.find((item) => item.providerId === "bybit-linear")?.providerSymbol).toBe("BTCPERP");
+  });
+
+  it("enables active BingX Spot USDC pairs and keeps unsupported/inactive markets catalogue-only", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
       const payload = url.pathname.includes("/spot/")
@@ -127,8 +166,8 @@ describe("market symbol directory", () => {
 
     expect(response.status).toBe(200);
     expect(payload.results).toEqual([
+      expect.objectContaining({ providerId: "bingx-spot", providerSymbol: "BTC-USDC", quoteAsset: "USDC", feedAvailable: true, feedLabel: "LIVE" }),
       expect.objectContaining({ providerId: "bingx-spot", providerSymbol: "BTC-USDT", quoteAsset: "USDT", feedAvailable: true, feedLabel: "LIVE" }),
-      expect.objectContaining({ providerId: "bingx-spot", providerSymbol: "BTC-USDC", quoteAsset: "USDC", feedAvailable: false, feedLabel: "CATALOG" }),
     ]);
   });
 

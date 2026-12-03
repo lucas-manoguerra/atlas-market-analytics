@@ -86,23 +86,28 @@ function parseCandles(payload: unknown): Candle[] {
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? BINGX_SYMBOLS[request.symbol as keyof typeof BINGX_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol) ? providerSymbol : null;
+  if (!providerSymbol) return null;
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT");
+  return (
+    (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol)) ||
+    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}-USDC$/.test(providerSymbol))
+  ) ? providerSymbol : null;
 }
 
 export function createBingxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
   return {
     id: "bingx-swap",
-    displayName: "BingX USDT-M Perpetual",
+    displayName: "BingX Perpetual Swap",
     assetClasses: ["crypto", "futures"],
     productTypes: ["perpetual"],
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "perpetual" && request.exchange === "BINGX" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+      return request.productType === "perpetual" && request.exchange === "BINGX" && resolveSymbol(request) !== null;
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const providerSymbol = resolveSymbol(request);
-      if (!providerSymbol || (request.productType && request.productType !== "perpetual") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+      if (!providerSymbol || (request.productType && request.productType !== "perpetual")) {
         throw new MarketDataProviderApiError(`BingX Perpetual does not support ${request.symbol}`, 422);
       }
 
@@ -123,8 +128,8 @@ export function createBingxSwapAdapter(fetcher: PublicMarketDataFetcher = fetch)
       return {
         ...createMarketInstrument(request, {
           providerSymbol, ticker: providerSymbol.replaceAll("-", "") + ".P",
-          exchange: "BINGX", productType: "perpetual", quoteCurrency: request.quoteCurrency ?? "USDT",
-          volumeCurrency: "USDT", nameSuffix: " Perpetual",
+          exchange: "BINGX", productType: "perpetual", quoteCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT"),
+          volumeCurrency: request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT"), nameSuffix: " Perpetual",
         }),
         providerId: "bingx-swap",
         price: ticker.price,

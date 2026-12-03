@@ -53,7 +53,12 @@ function parseTicker(payload: unknown, expectedInstrumentId: string) {
 
 function resolveSymbol(request: MarketDataRequest): string | null {
   const providerSymbol = request.providerSymbol ?? OKX_SYMBOLS[request.symbol as keyof typeof OKX_SYMBOLS];
-  return providerSymbol && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol) ? providerSymbol : null;
+  if (!providerSymbol) return null;
+  const quoteCurrency = request.quoteCurrency ?? (providerSymbol.endsWith("-USDC") ? "USDC" : "USDT");
+  return (
+    (quoteCurrency === "USDT" && /^[A-Z0-9]{2,20}-USDT$/.test(providerSymbol)) ||
+    (quoteCurrency === "USDC" && /^[A-Z0-9]{2,20}-USDC$/.test(providerSymbol))
+  ) ? providerSymbol : null;
 }
 
 export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): MarketDataProvider {
@@ -65,11 +70,11 @@ export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): 
     capabilities: ["rest", "historical", "snapshots"],
     supportedSymbols: BINANCE_SUPPORTED_SYMBOLS,
     supportsSymbol(request) {
-      return request.productType === "spot" && request.exchange === "OKX" && resolveSymbol(request) !== null && (!request.quoteCurrency || request.quoteCurrency === "USDT");
+      return request.productType === "spot" && request.exchange === "OKX" && resolveSymbol(request) !== null;
     },
     async getSnapshot(request: MarketDataRequest): Promise<MarketSnapshot> {
       const instrumentId = resolveSymbol(request);
-      if (!instrumentId || (request.productType && request.productType !== "spot") || (request.quoteCurrency && request.quoteCurrency !== "USDT")) {
+      if (!instrumentId || (request.productType && request.productType !== "spot")) {
         throw new MarketDataProviderApiError(`OKX Spot does not support ${request.symbol}`, 422);
       }
 
@@ -95,7 +100,7 @@ export function createOkxSpotAdapter(fetcher: PublicMarketDataFetcher = fetch): 
       return {
         ...createMarketInstrument(request, {
           providerSymbol: instrumentId, ticker: instrumentId,
-          exchange: "OKX", productType: "spot", quoteCurrency: request.quoteCurrency ?? "USDT", volumeCurrency: "USDT",
+          exchange: "OKX", productType: "spot", quoteCurrency: request.quoteCurrency ?? (instrumentId.endsWith("-USDC") ? "USDC" : "USDT"), volumeCurrency: request.quoteCurrency ?? (instrumentId.endsWith("-USDC") ? "USDC" : "USDT"),
         }),
         providerId: "okx-spot",
         price: ticker.price,
