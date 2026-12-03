@@ -49,6 +49,20 @@ describe("ChartSettingsDialog", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ symbol: expect.objectContaining({ timeZone: "America/New_York" }) }));
   });
 
+  it.each([
+    ["trading", "Trading", /read-only public market data/, /Trading Panel tab is a layout scaffold/],
+    ["alerts", "Alerts", /alert-rule engine/, /Alert toolbar action is an informational placeholder/],
+    ["events", "Events", /No earnings, dividends or economic-calendar event feed/, /no event markers/],
+  ] as const)("keeps %s category honest until its product capability exists", (category, title, summary, capability) => {
+    render(<ChartSettingsDialog draft={createDefaultChartSettings()} persistenceWarning={null} initialCategory={category} onChange={vi.fn()} onApply={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.getByText(summary)).toBeInTheDocument();
+    expect(screen.getByText(capability)).toBeInTheDocument();
+    expect(screen.getByText("NOT IMPLEMENTED")).toBeInTheDocument();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+  });
+
   it("exposes the six independently configurable status-line fields", async () => {
     const user = userEvent.setup();
     const settings = createDefaultChartSettings();

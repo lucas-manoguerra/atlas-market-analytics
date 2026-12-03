@@ -95,8 +95,10 @@ export interface CanvasSettings {
   };
 }
 
-/** Categories without implemented chart overlays intentionally expose no settings yet. */
-export type DeferredChartCategorySettings = Record<string, never>;
+/** Independent extension points remain empty until their backing product capabilities exist. */
+export type TradingSettings = Record<string, never>;
+export type AlertsSettings = Record<string, never>;
+export type EventsSettings = Record<string, never>;
 
 export interface ChartSettings {
   version: ChartSettingsVersion;
@@ -104,7 +106,7 @@ export interface ChartSettings {
   statusLine: StatusLineSettings;
   scales: ScalesSettings;
   canvas: CanvasSettings;
-  trading: DeferredChartCategorySettings;
-  alerts: DeferredChartCategorySettings;
-  events: DeferredChartCategorySettings;
+  trading: TradingSettings;
+  alerts: AlertsSettings;
+  events: EventsSettings;
 }
