@@ -71,6 +71,10 @@ OANDA v20 requires a v20 trading account; the official API is unavailable to OAN
 
 The chart component creates one Lightweight Charts instance per mounted component, updates historical series data when SWR results change, applies live quotes through incremental series updates, and removes chart resources and observers on unmount. Data refreshes must not recreate the chart instance. The market-stream hook closes the previous EventSource when the provider-native symbol changes or the component unmounts. A server process fans out a shared upstream stream to local subscribers for the same provider/symbol and aborts upstream when its last subscriber leaves.
 
+## Chart settings
+
+Chart preferences are a separate domain model under `features/market/domain/chart-settings`. The versioned schema owns symbol, status-line, scales, canvas, trading, alerts and events categories; defaults and runtime normalization are centralized, and persistence is accessed through a storage interface rather than browser APIs in domain code. The first storage adapter is browser local storage. Draft settings remain isolated from applied preferences until explicitly applied; cancellation discards the draft. Unsupported future schema versions are treated as read-only so an older client cannot overwrite newer preferences. Trading, alerts and events remain empty typed sections until Atlas implements real chart overlays in those areas. The model never serializes Lightweight Charts instances or provider data. See ADR 0011.
+
 ## Testing strategy
 
 - Domain: schema guards, candle invariants, formatting and registry rules.
