@@ -1173,12 +1173,12 @@ a { color: inherit; text-decoration: none; }
 .symbol-dialog-trigger { display: none !important; }
 
 /* TradingView-inspired compact symbol picker proportions */
-.symbol-dialog-container { width: min(640px, calc(100vw - 32px)); }
+.symbol-dialog-container { width: min(800px, calc(100vw - 32px)); }
 .symbol-dialog {
   max-height: min(76vh, 760px);
-  border-radius: 14px;
+  border-radius: 20px;
 }
-.symbol-dialog-search { border-radius: 8px; }
-.symbol-dialog-search .symbol-search-input { border-radius: 7px; }
-:root[data-theme="light"] .symbol-dialog { border-radius: 14px; }
-:root[data-theme="light"] .symbol-dialog-search { border-radius: 8px; }
+.symbol-dialog-search { border-radius: 11px; }
+.symbol-dialog-search .symbol-search-input { border-radius: 10px; }
+:root[data-theme="light"] .symbol-dialog { border-radius: 20px; }
+:root[data-theme="light"] .symbol-dialog-search { border-radius: 11px; }
