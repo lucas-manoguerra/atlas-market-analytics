@@ -904,6 +904,9 @@ a { color: inherit; text-decoration: none; }
 .chart-settings-grid-row { display: grid; grid-template-columns: minmax(0, 1fr) 42px 96px; align-items: center; gap: 12px; }
 .chart-settings-grid-row input[type="color"] { width: 42px; height: 25px; padding: 2px; border: 1px solid #414958; border-radius: 4px; background: #202633; cursor: pointer; }
 .chart-settings-divider { height: 1px; margin: 5px 0; background: #2a303b; }
+.chart-settings-symbol-element { display: grid; gap: 5px; padding: 10px 11px; border: 1px solid #2c3441; border-radius: 6px; background: #171d27; }
+.chart-settings-symbol-element + .chart-settings-symbol-element { margin-top: 2px; }
+.chart-settings-check input:disabled { opacity: .45; cursor: not-allowed; }
 .chart-settings-placeholder { display: grid; gap: 9px; padding: 8px 0; }
 .chart-settings-warning { margin: 0; padding: 9px 20px; border-top: 1px solid #5a4727; background: #2c251a; color: #e6c98f; font-size: 10px; line-height: 1.45; }
 .chart-settings-footer { display: flex; min-height: 62px; align-items: center; justify-content: flex-end; gap: 9px; padding: 12px 20px; border-top: 1px solid #2a2e39; background: #141821; }

@@ -65,6 +65,14 @@ const PRODUCT_TYPE_LABELS: Record<MarketProductType, string> = {
   other: "Other",
 };
 
+
+function formatChartPrice(value: number | undefined, precision: "auto" | number): string {
+  if (value === undefined) return "—";
+  return value.toLocaleString("en-US", precision === "auto"
+    ? undefined
+    : { minimumFractionDigits: precision, maximumFractionDigits: precision });
+}
+
 const TOOL_LABELS: Record<DrawingTool, string> = {
   cursor: "Cursor",
   crosshair: "Crosshair",
@@ -284,14 +292,14 @@ export function TradingWorkspace() {
               <button className="terminal-favorite" type="button" aria-label="Add to favorites"><Star size={15} /></button>
             </div>
             <div className="terminal-price-summary">
-              <strong>{marketSnapshot || quote || !isPublicProvider ? formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: selectedSymbol === "EURUSD" ? 4 : 2 }) : "—"}</strong>
+              <strong>{marketSnapshot || quote || !isPublicProvider ? formatCurrency(activePrice, { currency: quoteCurrency, maximumFractionDigits: chartSettings.settings.symbol.precision === "auto" ? selectedSymbol === "EURUSD" ? 4 : 2 : chartSettings.settings.symbol.precision }) : "—"}</strong>
               <span className={positive ? "positive" : "negative"}>{marketSnapshot || !isPublicProvider ? formatPercent(marketSnapshot?.changePercent ?? instrument.changePercent) : "—"}</span>
             </div>
             <div className="terminal-ohlc">
-              <span>O <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.open.toLocaleString("en-US") ?? "—"}</b></span>
-              <span>H <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.high.toLocaleString("en-US") ?? "—"}</b></span>
-              <span>L <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.low.toLocaleString("en-US") ?? "—"}</b></span>
-              <span>C <b>{(liveCandle ?? marketSnapshot?.candles.at(-1))?.close.toLocaleString("en-US") ?? "—"}</b></span>
+              <span>O <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.open, chartSettings.settings.symbol.precision)}</b></span>
+              <span>H <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.high, chartSettings.settings.symbol.precision)}</b></span>
+              <span>L <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.low, chartSettings.settings.symbol.precision)}</b></span>
+              <span>C <b>{formatChartPrice((liveCandle ?? marketSnapshot?.candles.at(-1))?.close, chartSettings.settings.symbol.precision)}</b></span>
             </div>
           </div>
 
@@ -339,7 +347,7 @@ export function TradingWorkspace() {
                 </button>
               ))}
             </div>
-            <div className="chart-timezone"><Clock3 size={12} /> UTC</div>
+            <div className="chart-timezone"><Clock3 size={12} /> {chartSettings.settings.symbol.timeZone}</div>
           </div>
           <BottomPanel />
         </section>
@@ -370,7 +378,7 @@ export function TradingWorkspace() {
 
       <footer className="terminal-statusbar">
         <span><span className="terminal-status-dot" /> {notification}</span>
-        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} ${(isExchangeStreamAvailable || isCapitalComAvailable || isOandaAvailable) && streamStatus === "live" ? "STREAM" : "DATA"}` : "SIMULATED DATA"}</span><span>UTC</span></span>
+        <span className="terminal-status-right"><span>ATLAS TERMINAL</span><span>{isPublicProvider ? `${selectedProvider.displayName.toUpperCase()} ${(isExchangeStreamAvailable || isCapitalComAvailable || isOandaAvailable) && streamStatus === "live" ? "STREAM" : "DATA"}` : "SIMULATED DATA"}</span><span>{chartSettings.settings.symbol.timeZone}</span></span>
       </footer>
 
       {searchOpen ? <SymbolSearchDialog onClose={() => setSearchOpen(false)} /> : null}

@@ -7,7 +7,7 @@ import { CandlestickChart } from "./candlestick-chart";
 const chartMocks = vi.hoisted(() => {
   const series = { setData: vi.fn(), update: vi.fn(), applyOptions: vi.fn() };
   const priceScale = { applyOptions: vi.fn() };
-  const timeScale = { fitContent: vi.fn(), setVisibleLogicalRange: vi.fn() };
+  const timeScale = { fitContent: vi.fn(), setVisibleLogicalRange: vi.fn(), getVisibleLogicalRange: vi.fn<() => { from: number; to: number } | null>(() => null) };
   const chart = {
     addSeries: vi.fn(() => series),
     applyOptions: vi.fn(),
@@ -15,7 +15,7 @@ const chartMocks = vi.hoisted(() => {
     timeScale: vi.fn(() => timeScale),
     remove: vi.fn(),
   };
-  return { chart, series, priceScale, createChart: vi.fn(() => chart) };
+  return { chart, series, priceScale, timeScale, createChart: vi.fn(() => chart) };
 });
 
 vi.mock("lightweight-charts", async (importOriginal) => {
@@ -34,6 +34,46 @@ beforeEach(() => {
 });
 
 describe("CandlestickChart settings adapter", () => {
+  it("applies independent candle colors and preserves the visible range when styles change", async () => {
+    const settings = createDefaultChartSettings();
+    const candles = [
+      { time: 1, open: 100, high: 112, low: 98, close: 110, volume: 10 },
+      { time: 2, open: 110, high: 115, low: 105, close: 108, volume: 12 },
+    ];
+    const visibleRange = { from: 0.5, to: 1.5 };
+    chartMocks.timeScale.getVisibleLogicalRange.mockReturnValue(visibleRange);
+    const { rerender } = render(<CandlestickChart candles={candles} symbol="BTCUSDT" settings={settings} />);
+    await waitFor(() => expect(chartMocks.series.setData).toHaveBeenCalled());
+    chartMocks.series.setData.mockClear();
+    chartMocks.timeScale.setVisibleLogicalRange.mockClear();
+
+    const updated = createDefaultChartSettings();
+    updated.symbol.candles.body = { enabled: true, colors: { up: "#123456", down: "#654321" } };
+    rerender(<CandlestickChart candles={candles} symbol="BTCUSDT" settings={updated} />);
+    await waitFor(() => expect(chartMocks.series.setData).toHaveBeenCalled());
+    expect(chartMocks.series.setData.mock.calls[0]?.[0]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ time: 1, color: "#123456", open: 100, close: 110 }),
+      expect.objectContaining({ time: 2, color: "#654321", open: 110, close: 108 }),
+    ]));
+    expect(chartMocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledWith(visibleRange);
+  });
+
+  it("applies symbol precision and timezone formatting through public chart options", async () => {
+    const settings = createDefaultChartSettings();
+    settings.symbol.precision = 4;
+    settings.symbol.timeZone = "America/Argentina/Buenos_Aires";
+    render(<CandlestickChart candles={[]} symbol="BTCUSDT" settings={settings} />);
+
+    await waitFor(() => expect(chartMocks.chart.applyOptions).toHaveBeenCalled());
+    const options = chartMocks.chart.applyOptions.mock.calls.at(-1)?.[0] as {
+      localization?: { priceFormatter?: ((price: number) => string) | null; timeFormatter?: (time: number) => string };
+      timeScale?: { tickMarkFormatter?: (time: number) => string };
+    };
+    expect(options.localization?.priceFormatter?.(123.456789)).toBe("123.4568");
+    expect(options.localization?.timeFormatter?.(Date.UTC(2026, 11, 3, 15, 30) / 1_000)).toContain("12:30");
+    expect(options.timeScale?.tickMarkFormatter?.(Date.UTC(2026, 11, 3, 15, 30) / 1_000)).toContain("Dec");
+  });
+
   it("applies canvas, grid, scale and price-line preferences without recreating the chart", async () => {
     const settings = createDefaultChartSettings();
     settings.canvas.background.color = "#ffffff";
