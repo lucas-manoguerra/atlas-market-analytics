@@ -17,6 +17,7 @@ describe("market data provider registry", () => {
     expect(binanceProvider.supportedSymbols).toEqual(["BTCUSD", "ETHUSD", "SOLUSD"]);
     expect(getMarketDataProvider("bingx-swap").displayName).toBe("BingX Perpetual Swap");
     expect(getMarketDataProvider("bingx-spot").displayName).toBe("BingX Spot");
+    expect(getMarketDataProvider("bitunix-futures").displayName).toBe("Bitunix Perpetual");
   });
 
   it("lists only adapters registered in the application", () => {
@@ -30,6 +31,7 @@ describe("market data provider registry", () => {
       "okx-spot",
       "bingx-spot",
       "bingx-swap",
+      "bitunix-futures",
       "twelve-data",
       "alpha-vantage",
       "capital-com",
@@ -42,6 +44,7 @@ describe("market data provider registry", () => {
     expect(marketDataProviders.get("okx-spot").productTypes).toContain("spot");
     expect(marketDataProviders.get("bingx-swap").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("bingx-spot").productTypes).toContain("spot");
+    expect(marketDataProviders.get("bitunix-futures").productTypes).toContain("perpetual");
     expect(marketDataProviders.get("twelve-data").productTypes).toEqual(["equity", "etf", "commodity"]);
     expect(marketDataProviders.get("alpha-vantage").productTypes).toEqual(["equity", "etf", "forex"]);
     expect(marketDataProviders.get("capital-com").productTypes).toEqual(["cfd"]);

@@ -145,6 +145,42 @@ describe("market symbol directory", () => {
     expect(payload.results.find((item) => item.providerId === "bybit-linear")?.providerSymbol).toBe("BTCPERP");
   });
 
+  it("discovers Bitunix Spot catalogue pairs and enables only verified Futures quote families", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const payload = url.hostname === "openapi.bitunix.com"
+        ? { code: "0", data: [
+            { symbol: "btcusdt", base: "BTC", quote: "USDT", fullName: "Bitcoin", isOpen: 1 },
+            { symbol: "btcusdc", base: "BTC", quote: "USDC", fullName: "Bitcoin", isOpen: 1 },
+            { symbol: "btceur", base: "BTC", quote: "EUR", isOpen: 0 },
+          ] }
+        : { code: 0, data: [
+            { symbol: "BTCUSDT", base: "BTC", quote: "USDT", symbolStatus: "OPEN", isApiSupported: true },
+            { symbol: "BTCUSDC", base: "BTC", quote: "USDC", symbolStatus: "OPEN", isApiSupported: true },
+            { symbol: "BTCUSD", base: "BTC", quote: "USD", symbolStatus: "OPEN", isApiSupported: true },
+            { symbol: "BTCUSDT-PREVIEW", base: "BTC", quote: "USDT", symbolStatus: "PREVIEW", isApiSupported: true },
+            { symbol: "BTCUSDT-NOAPI", base: "BTC", quote: "USDT", symbolStatus: "OPEN", isApiSupported: false },
+          ] };
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=BITUNIX%3ABTC"));
+    const payload = await response.json() as {
+      results: Array<{ providerId: string; providerSymbol: string; ticker: string; productType: string; quoteAsset: string; feedAvailable: boolean; feedLabel: string }>;
+    };
+    expect(response.status).toBe(200);
+    expect(payload.results).toHaveLength(5);
+    expect(payload.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ providerId: "bitunix-futures", providerSymbol: "BTCUSDT", ticker: "BTCUSDT.P", quoteAsset: "USDT", productType: "perpetual", feedAvailable: true, feedLabel: "LIVE" }),
+      expect.objectContaining({ providerId: "bitunix-futures", providerSymbol: "BTCUSDC", ticker: "BTCUSDC.P", quoteAsset: "USDC", feedAvailable: true, feedLabel: "LIVE" }),
+      expect.objectContaining({ providerId: "bitunix-futures", providerSymbol: "BTCUSD", ticker: "BTCUSD.P", quoteAsset: "USD", productType: "perpetual", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ providerId: "bitunix-spot", providerSymbol: "BTCUSDT", quoteAsset: "USDT", productType: "spot", feedAvailable: false, feedLabel: "CATALOG" }),
+      expect.objectContaining({ providerId: "bitunix-spot", providerSymbol: "BTCUSDC", quoteAsset: "USDC", productType: "spot", feedAvailable: false, feedLabel: "CATALOG" }),
+    ]));
+    expect(payload.results.some((item) => item.providerSymbol.includes("PREVIEW") || item.providerSymbol.includes("NOAPI"))).toBe(false);
+  });
+
   it("enables active BingX Spot USDC pairs and keeps unsupported/inactive markets catalogue-only", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));

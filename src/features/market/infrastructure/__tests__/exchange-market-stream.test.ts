@@ -4,6 +4,7 @@ import {
   parseBinanceExchangeStreamMessage,
   parseBybitExchangeStreamMessage,
   parseBingxExchangeStreamMessage,
+  parseBitunixExchangeStreamMessage,
   parseOkxExchangeStreamMessage,
   streamExchangeMarketQuote,
   type ExchangeMarketStreamRequest,
@@ -48,6 +49,19 @@ describe("public exchange WebSocket quote parsers", () => {
     });
     expect(parseBingxExchangeStreamMessage(payload, "bingx-swap", "BTC-USDT")).toMatchObject({ providerId: "bingx-swap" });
     expect(parseBingxExchangeStreamMessage({ ...payload, dataType: "BTC-USDT@trade" }, "bingx-spot", "BTC-USDT")).toBeNull();
+  });
+
+  it("normalizes Bitunix Futures ticker snapshots and ignores acknowledgements or other symbols", () => {
+    const payload = { ch: "tickers", ts: timestamp, data: [
+      { s: "ETHUSDT", la: "200", bd: "199", ak: "201" },
+      { s: "BTCUSDT", la: "100", bd: "99", ak: "101" },
+    ] };
+    expect(parseBitunixExchangeStreamMessage(payload, "BTCUSDT")).toMatchObject({
+      providerId: "bitunix-futures", symbol: "BTCUSDT", bid: 99, ask: 101, price: 100, timestamp,
+    });
+    expect(parseBitunixExchangeStreamMessage({ op: "connect", data: { result: true } }, "BTCUSDT")).toBeNull();
+    expect(parseBitunixExchangeStreamMessage({ ch: "ticker", data: [] }, "BTCUSDT")).toBeNull();
+    expect(parseBitunixExchangeStreamMessage({ ch: "tickers", data: [{ s: "ETHUSDT", la: "200", bd: "199", ak: "201" }] }, "BTCUSDT")).toBeNull();
   });
 
   it("rejects invalid, crossed and non-positive exchange quotes", () => {
@@ -102,6 +116,7 @@ describe("public exchange WebSocket connections", () => {
     { providerId: "okx-swap", productType: "perpetual", symbol: "BTC-USDT-SWAP" },
     { providerId: "bingx-spot", productType: "spot", symbol: "BTC-USDT" },
     { providerId: "bingx-swap", productType: "perpetual", symbol: "BTC-USDT" },
+    { providerId: "bitunix-futures", productType: "perpetual", symbol: "BTCUSDT" },
   ])("opens, subscribes and closes $providerId", async (request) => {
     class FakeWebSocket extends EventTarget {
       static instance: FakeWebSocket | null = null;
@@ -128,8 +143,14 @@ describe("public exchange WebSocket connections", () => {
       expect(socket.sent[0]).toContain("tickers");
     }
     if (request.providerId === "bingx-spot" || request.providerId === "bingx-swap") expect(socket.sent[0]).toContain("@bookTicker");
+    if (request.providerId === "bitunix-futures") {
+      expect(socket.url).toBe("wss://fapi.bitunix.com/public/");
+      expect(socket.sent[0]).toContain('"ch":"tickers"');
+    }
 
-    const payload = request.providerId.startsWith("binance-")
+    const payload = request.providerId === "bitunix-futures"
+      ? { ch: "tickers", ts: timestamp, data: [{ s: request.symbol, la: "100", bd: "99", ak: "101" }] }
+      : request.providerId.startsWith("binance-")
       ? { s: request.symbol, b: "99", a: "101", E: timestamp }
       : request.providerId.startsWith("bybit-")
         ? { topic: `tickers.${request.symbol}`, ts: timestamp, data: { symbol: request.symbol, bid1Price: "99", ask1Price: "101" } }

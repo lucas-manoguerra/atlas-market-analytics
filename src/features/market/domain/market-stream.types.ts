@@ -5,7 +5,7 @@ export type StreamingProviderId =
   | "binance-spot" | "binance-usdm-futures"
   | "bybit-spot" | "bybit-linear"
   | "okx-spot" | "okx-swap"
-  | "bingx-spot" | "bingx-swap";
+  | "bingx-spot" | "bingx-swap" | "bitunix-futures";
 
 export type MarketStreamConnectionStatus = "connecting" | "live" | "reconnecting" | "error";
 
@@ -64,7 +64,7 @@ export function isMarketStreamQuote(value: unknown): value is MarketStreamQuote 
     candidate.providerId === "binance-spot" || candidate.providerId === "binance-usdm-futures" ||
     candidate.providerId === "bybit-spot" || candidate.providerId === "bybit-linear" ||
     candidate.providerId === "okx-spot" || candidate.providerId === "okx-swap" ||
-    candidate.providerId === "bingx-spot" || candidate.providerId === "bingx-swap") &&
+    candidate.providerId === "bingx-spot" || candidate.providerId === "bingx-swap" || candidate.providerId === "bitunix-futures") &&
     typeof candidate.symbol === "string" &&
     typeof candidate.bid === "number" && Number.isFinite(candidate.bid) && candidate.bid > 0 &&
     typeof candidate.ask === "number" && Number.isFinite(candidate.ask) && candidate.ask >= candidate.bid &&

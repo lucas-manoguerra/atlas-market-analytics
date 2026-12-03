@@ -98,6 +98,7 @@ export const MARKET_DATA_PROVIDER_OPTIONS = [
   { id: "okx-swap", displayName: "OKX Perpetual Swap", marketType: "perpetual" },
   { id: "bingx-spot", displayName: "BingX Spot", marketType: "spot" },
   { id: "bingx-swap", displayName: "BingX Perpetual Swap", marketType: "perpetual" },
+  { id: "bitunix-futures", displayName: "Bitunix Perpetual", marketType: "perpetual" },
   { id: "twelve-data", displayName: "Twelve Data · Equities, ETFs & Commodities", marketType: "multi-asset" },
   { id: "alpha-vantage", displayName: "Alpha Vantage · EOD Equities, ETFs & Forex", marketType: "multi-asset", supportedTimeframes: ["1D", "1W"] },
   { id: "capital-com", displayName: "Capital.com · CFDs", marketType: "cfds" },
