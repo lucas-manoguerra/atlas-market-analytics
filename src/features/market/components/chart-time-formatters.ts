@@ -6,26 +6,22 @@ function toDate(time: Time): Date {
   return new Date(Date.UTC(time.year, time.month - 1, time.day));
 }
 
-export function formatChartTime(time: Time, timeZone: string, locale = "en-US"): string {
+export function formatChartTime(time: Time, timeZone: string, locale = "en-US", includeTime = true): string {
   return new Intl.DateTimeFormat(locale, {
     timeZone,
     year: "numeric",
     month: "short",
     day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+    ...(includeTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}),
   }).format(toDate(time));
 }
 
-export function formatChartTick(time: Time, timeZone: string, locale = "en-US"): string {
+export function formatChartTick(time: Time, timeZone: string, locale = "en-US", includeTime = true): string {
   return new Intl.DateTimeFormat(locale, {
     timeZone,
     month: "short",
     day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+    ...(includeTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}),
   }).format(toDate(time));
 }
 

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { LineStyle, PriceScaleMode } from "lightweight-charts";
 import { createDefaultChartSettings } from "@/features/market/domain/chart-settings/chart-settings.defaults";
 import { CandlestickChart } from "./candlestick-chart";
 
 const chartMocks = vi.hoisted(() => {
   const series = { setData: vi.fn(), update: vi.fn(), applyOptions: vi.fn() };
-  const priceScale = { applyOptions: vi.fn() };
+  const priceScale = { applyOptions: vi.fn(), width: vi.fn(() => 70) };
   const timeScale = { fitContent: vi.fn(), setVisibleLogicalRange: vi.fn(), getVisibleLogicalRange: vi.fn<() => { from: number; to: number } | null>(() => null) };
   const chart = {
     addSeries: vi.fn(() => series),
@@ -56,6 +56,47 @@ describe("CandlestickChart settings adapter", () => {
       expect.objectContaining({ time: 2, color: "#654321", open: 110, close: 108 }),
     ]));
     expect(chartMocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledWith(visibleRange);
+  });
+
+  it("opens the price scale menu only for a context click inside the active axis", async () => {
+    const onPriceScaleContextMenu = vi.fn();
+    const { container } = render(<CandlestickChart candles={[]} symbol="BTCUSDT" settings={createDefaultChartSettings()} onPriceScaleContextMenu={onPriceScaleContextMenu} />);
+    const chartElement = container.querySelector(".candlestick-chart");
+    if (!chartElement) throw new Error("Chart container was not rendered");
+    vi.spyOn(chartElement, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 500, bottom: 300, width: 500, height: 300, toJSON: () => ({}),
+    });
+
+    fireEvent.contextMenu(chartElement, { clientX: 300, clientY: 120 });
+    expect(onPriceScaleContextMenu).not.toHaveBeenCalled();
+    fireEvent.contextMenu(chartElement, { clientX: 470, clientY: 120 });
+    expect(onPriceScaleContextMenu).toHaveBeenCalledWith({ x: 470, y: 120 });
+  });
+
+  it("detects the left price axis after the scale is moved", () => {
+    const settings = createDefaultChartSettings();
+    settings.scales.price.position = "left";
+    const onPriceScaleContextMenu = vi.fn();
+    const { container } = render(<CandlestickChart candles={[]} symbol="BTCUSDT" settings={settings} onPriceScaleContextMenu={onPriceScaleContextMenu} />);
+    const chartElement = container.querySelector(".candlestick-chart");
+    if (!chartElement) throw new Error("Chart container was not rendered");
+    vi.spyOn(chartElement, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 500, bottom: 300, width: 500, height: 300, toJSON: () => ({}),
+    });
+    fireEvent.contextMenu(chartElement, { clientX: 30, clientY: 120 });
+    expect(onPriceScaleContextMenu).toHaveBeenCalledWith({ x: 30, y: 120 });
+  });
+
+  it("supports Shift+F10 as a keyboard entry to the active price scale menu", () => {
+    const onPriceScaleContextMenu = vi.fn();
+    const { container } = render(<CandlestickChart candles={[]} symbol="BTCUSDT" settings={createDefaultChartSettings()} onPriceScaleContextMenu={onPriceScaleContextMenu} />);
+    const chartElement = container.querySelector(".candlestick-chart");
+    if (!chartElement) throw new Error("Chart container was not rendered");
+    vi.spyOn(chartElement, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 500, bottom: 300, width: 500, height: 300, toJSON: () => ({}),
+    });
+    fireEvent.keyDown(chartElement, { key: "F10", shiftKey: true });
+    expect(onPriceScaleContextMenu).toHaveBeenCalledWith({ x: 465, y: 100 });
   });
 
   it("applies symbol precision and timezone formatting through public chart options", async () => {

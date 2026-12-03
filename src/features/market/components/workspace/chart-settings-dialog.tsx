@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { ChartSettings } from "../../domain/chart-settings/chart-settings.types";
+import type { ChartSettings, ChartSettingsCategory } from "../../domain/chart-settings/chart-settings.types";
 import { getChartTimeZones } from "../chart-time-formatters";
 
 const AVAILABLE_TIME_ZONES = getChartTimeZones();
 
-type SettingsCategory = "symbol" | "statusLine" | "scales" | "canvas" | "trading" | "alerts" | "events";
-
-const CATEGORIES: Array<{ id: SettingsCategory; label: string }> = [
+const CATEGORIES: Array<{ id: ChartSettingsCategory; label: string }> = [
   { id: "symbol", label: "Symbol" },
   { id: "statusLine", label: "Status line" },
   { id: "scales", label: "Scales and lines" },
@@ -24,14 +22,15 @@ interface ChartSettingsDialogProps {
   onChange: (settings: ChartSettings) => void;
   onApply: () => void;
   onCancel: () => void;
+  initialCategory?: ChartSettingsCategory;
 }
 
 function updateCanvas(draft: ChartSettings, update: (canvas: ChartSettings["canvas"]) => ChartSettings["canvas"]): ChartSettings {
   return { ...draft, canvas: update(draft.canvas) };
 }
 
-export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApply, onCancel }: ChartSettingsDialogProps) {
-  const [activeCategory, setActiveCategory] = useState<SettingsCategory>("canvas");
+export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApply, onCancel, initialCategory = "canvas" }: ChartSettingsDialogProps) {
+  const [activeCategory, setActiveCategory] = useState<ChartSettingsCategory>(initialCategory);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -64,6 +63,9 @@ export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApp
 
   const update = (next: ChartSettings) => onChange(next);
   const canvas = draft.canvas;
+  const priceScale = draft.scales.price;
+  const timeScale = draft.scales.time;
+  const gridSettings = draft.scales.grid;
   const timeZones = [...AVAILABLE_TIME_ZONES];
   if (!timeZones.includes(draft.symbol.timeZone)) timeZones.unshift(draft.symbol.timeZone);
 
@@ -103,7 +105,33 @@ export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApp
           </nav>
 
           <section className="chart-settings-content" aria-label={`${CATEGORIES.find((category) => category.id === activeCategory)?.label ?? "Settings"} settings`}>
-            {activeCategory === "symbol" ? (
+            {activeCategory === "scales" ? (
+              <div className="chart-settings-section">
+                <div className="chart-settings-section-heading">
+                  <h3>Price scale</h3>
+                  <p>Configure the active price axis and its behavior.</p>
+                </div>
+                <label className="chart-settings-check"><input type="checkbox" checked={priceScale.visible} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, visible: event.currentTarget.checked } } })} /><span>Show price scale</span></label>
+                <label className="chart-settings-field"><span>Position</span><select aria-label="Price scale position" value={priceScale.position} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, position: event.currentTarget.value as typeof priceScale.position } } })}><option value="right">Right</option><option value="left">Left</option></select></label>
+                <label className="chart-settings-field"><span>Scale mode</span><select aria-label="Price scale mode" value={priceScale.mode} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, mode: event.currentTarget.value as typeof priceScale.mode } } })}><option value="normal">Normal</option><option value="percentage">Percentage</option><option value="indexed-to-100">Indexed to 100</option><option value="logarithmic">Logarithmic</option></select></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={priceScale.autoScale} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, autoScale: event.currentTarget.checked } } })} /><span>Automatic scale</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={priceScale.inverted} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, inverted: event.currentTarget.checked } } })} /><span>Invert price scale</span></label>
+                <label className="chart-settings-check" title="Lightweight Charts does not expose a public price-to-bar ratio lock API."><input type="checkbox" checked={priceScale.lockPriceToBarRatio} disabled /><span>Lock price/bar ratio · unavailable</span></label>
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading"><h3>Price labels</h3><p>Show values and reference markers on the active price scale.</p></div>
+                <label className="chart-settings-check"><input type="checkbox" checked={priceScale.showCurrentPriceLine} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, showCurrentPriceLine: event.currentTarget.checked } } })} /><span>Current price line</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={priceScale.showLastValue} onChange={(event) => update({ ...draft, scales: { ...draft.scales, price: { ...priceScale, showLastValue: event.currentTarget.checked } } })} /><span>Last price label</span></label>
+                <label className="chart-settings-check" title="High/low labels require a dedicated chart primitive that is not implemented yet."><input type="checkbox" checked={priceScale.showHighLowLabels} disabled /><span>High/low labels · not implemented</span></label>
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading"><h3>Time scale</h3><p>Configure the horizontal axis.</p></div>
+                <label className="chart-settings-check"><input type="checkbox" checked={timeScale.visible} onChange={(event) => update({ ...draft, scales: { ...draft.scales, time: { ...timeScale, visible: event.currentTarget.checked } } })} /><span>Show time scale</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={timeScale.showTime} onChange={(event) => update({ ...draft, scales: { ...draft.scales, time: { ...timeScale, showTime: event.currentTarget.checked } } })} /><span>Show time in labels</span></label>
+                <div className="chart-settings-divider" />
+                <div className="chart-settings-section-heading"><h3>Grid lines</h3><p>Visibility is controlled here; colors and line styles are in Canvas.</p></div>
+                <label className="chart-settings-check"><input type="checkbox" checked={gridSettings.horizontal} onChange={(event) => update({ ...draft, scales: { ...draft.scales, grid: { ...gridSettings, horizontal: event.currentTarget.checked } } })} /><span>Horizontal grid lines</span></label>
+                <label className="chart-settings-check"><input type="checkbox" checked={gridSettings.vertical} onChange={(event) => update({ ...draft, scales: { ...draft.scales, grid: { ...gridSettings, vertical: event.currentTarget.checked } } })} /><span>Vertical grid lines</span></label>
+              </div>
+            ) : activeCategory === "symbol" ? (
               <div className="chart-settings-section">
                 <div className="chart-settings-section-heading">
                   <h3>Candles</h3>
