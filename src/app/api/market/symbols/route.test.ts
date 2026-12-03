@@ -69,6 +69,34 @@ describe("market symbol directory", () => {
     expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(8);
   });
 
+  it("enables only REST-and-WebSocket-validated FDUSD, EUR and BTC Spot quote families", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      let payload: unknown;
+      if (url.hostname === "data-api.binance.vision") payload = [{ symbol: "BTCFDUSD", price: "65000" }];
+      else if (url.hostname === "fapi.binance.com") payload = { symbols: [] };
+      else if (url.hostname === "api.bybit.com") payload = { retCode: 0, result: { list: [], nextPageCursor: "" } };
+      else if (url.hostname === "www.okx.com" && url.searchParams.get("instType") === "SPOT") payload = { code: "0", data: [
+        { instId: "BTC-EUR", baseCcy: "BTC", quoteCcy: "EUR", state: "live" },
+        { instId: "ETH-BTC", baseCcy: "ETH", quoteCcy: "BTC", state: "live" },
+      ] };
+      else if (url.hostname === "www.okx.com") payload = { code: "0", data: [] };
+      else if (url.hostname === "open-api.bingx.com" && url.pathname.includes("/spot/")) payload = { code: 0, data: { symbols: [] } };
+      else payload = { code: 0, data: [] };
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=BTC"));
+    const payload = await response.json() as { results: Array<{ providerId: string; providerSymbol: string; quoteAsset: string; feedAvailable: boolean; feedLabel: string }> };
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ providerId: "binance-spot", providerSymbol: "BTCFDUSD", quoteAsset: "FDUSD", feedAvailable: true, feedLabel: "LIVE" }),
+      expect.objectContaining({ providerId: "okx-spot", providerSymbol: "BTC-EUR", quoteAsset: "EUR", feedAvailable: true, feedLabel: "LIVE" }),
+      expect.objectContaining({ providerId: "okx-spot", providerSymbol: "ETH-BTC", quoteAsset: "BTC", feedAvailable: true, feedLabel: "LIVE" }),
+    ]));
+    expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(3);
+  });
+
   it("marks non-canonical USDT instruments as chartable across all public exchange adapters", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));

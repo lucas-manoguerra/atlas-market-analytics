@@ -48,6 +48,22 @@ describe("GET /api/market/stream", () => {
     ]);
   });
 
+  it("restricts FDUSD Spot fan-out to Binance, the only venue validated end-to-end", () => {
+    GET(request("providers=binance-spot&productType=spot&baseAsset=BTC&quoteAsset=FDUSD"));
+    expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
+      { providerId: "binance-spot", productType: "spot", symbol: "BTCFDUSD" },
+    ]);
+    expect(GET(request("providers=okx-spot&productType=spot&baseAsset=BTC&quoteAsset=FDUSD")).status).toBe(400);
+  });
+
+  it.each([["EUR", "BTC-EUR"], ["BTC", "ETH-BTC"]] as const)("routes OKX Spot %s quote using native instrument format", (quoteAsset, symbol) => {
+    const baseAsset = quoteAsset === "BTC" ? "ETH" : "BTC";
+    GET(request(`providers=okx-spot&productType=spot&baseAsset=${baseAsset}&quoteAsset=${quoteAsset}`));
+    expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([
+      { providerId: "okx-spot", productType: "spot", symbol },
+    ]);
+  });
+
   it("opens all five public perpetual exchange streams concurrently", async () => {
     GET(request("providers=binance-usdm-futures%2Cbybit-linear%2Cokx-swap%2Cbingx-swap%2Cbitunix-futures&productType=perpetual&baseAsset=ETH&quoteAsset=USDT"));
     expect(createMultiMarketStreamResponse).toHaveBeenCalledWith([

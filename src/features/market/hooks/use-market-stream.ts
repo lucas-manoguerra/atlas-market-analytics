@@ -27,12 +27,19 @@ const NO_EXCHANGE_PROVIDER_IDS: readonly StreamingProviderId[] = [];
 
 const EXCHANGE_PROVIDER_IDS = {
   spot: ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"],
+  spotBinanceFdusd: ["binance-spot"],
+  spotOkxQuote: ["okx-spot"],
   perpetual: ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap", "bitunix-futures"],
   perpetualUsdc: ["binance-usdm-futures", "bybit-linear", "bingx-swap", "bitunix-futures"],
-} as const satisfies Record<"spot" | "perpetual" | "perpetualUsdc", readonly StreamingProviderId[]>;
+} as const satisfies Record<"spot" | "spotBinanceFdusd" | "spotOkxQuote" | "perpetual" | "perpetualUsdc", readonly StreamingProviderId[]>;
 
 function exchangeProvidersForSelection(productType: string, quoteAsset: string): readonly StreamingProviderId[] {
-  if (productType === "spot") return quoteAsset === "USDT" || quoteAsset === "USDC" ? EXCHANGE_PROVIDER_IDS.spot : [];
+  if (productType === "spot") {
+    if (quoteAsset === "USDT" || quoteAsset === "USDC") return EXCHANGE_PROVIDER_IDS.spot;
+    if (quoteAsset === "FDUSD") return EXCHANGE_PROVIDER_IDS.spotBinanceFdusd;
+    if (quoteAsset === "EUR" || quoteAsset === "BTC") return EXCHANGE_PROVIDER_IDS.spotOkxQuote;
+    return NO_EXCHANGE_PROVIDER_IDS;
+  }
   if (productType === "perpetual") {
     if (quoteAsset === "USDC") return EXCHANGE_PROVIDER_IDS.perpetualUsdc;
     if (quoteAsset === "USDT") return EXCHANGE_PROVIDER_IDS.perpetual;

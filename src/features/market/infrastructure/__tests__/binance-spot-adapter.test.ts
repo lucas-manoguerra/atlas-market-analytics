@@ -89,6 +89,19 @@ describe("Binance Spot adapter", () => {
     }
   });
 
+  it("supports validated FDUSD quote markets without relabeling their quote volume", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(createFetchResponse(createTicker({ symbol: "BTCFDUSD" })))
+      .mockResolvedValueOnce(createFetchResponse([createKline(Date.UTC(2026, 11, 1))]));
+    const adapter = createBinanceSpotAdapter(fetcher);
+    const snapshot = await adapter.getSnapshot({
+      symbol: "BTCUSD", timeframe: "1D", exchange: "BINANCE", productType: "spot",
+      providerSymbol: "BTCFDUSD", quoteCurrency: "FDUSD",
+    });
+    expect(snapshot).toMatchObject({ providerId: "binance-spot", providerSymbol: "BTCFDUSD", ticker: "BTCFDUSD", quoteCurrency: "FDUSD", volumeCurrency: "FDUSD" });
+    expect(new URL(String(fetcher.mock.calls[1]?.[0])).searchParams.get("symbol")).toBe("BTCFDUSD");
+  });
+
   it("rejects markets that are not supported without calling Binance", async () => {
     const fetcher = vi.fn<typeof fetch>();
     const adapter = createBinanceSpotAdapter(fetcher);

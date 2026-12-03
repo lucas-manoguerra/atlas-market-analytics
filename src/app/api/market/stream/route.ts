@@ -26,14 +26,17 @@ export function GET(request: Request): Response {
     const baseAsset = searchParams.get("baseAsset")?.toUpperCase() ?? "";
     const quoteAsset = searchParams.get("quoteAsset")?.toUpperCase() ?? "";
     const allowedProviders: readonly CryptoStreamingProviderId[] = productType === "spot"
-      ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"]
+      ? quoteAsset === "USDT" || quoteAsset === "USDC"
+        ? ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"]
+        : quoteAsset === "FDUSD" ? ["binance-spot"]
+          : quoteAsset === "EUR" || quoteAsset === "BTC" ? ["okx-spot"] : []
       : productType === "perpetual"
         ? quoteAsset === "USDC"
           ? ["binance-usdm-futures", "bybit-linear", "bingx-swap", "bitunix-futures"]
           : quoteAsset === "USDT" ? ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap", "bitunix-futures"] : []
         : [];
     const providers = [...new Set(providersParam.split(","))];
-    if (!allowedProviders.length || !/^[A-Z0-9]{2,20}$/.test(baseAsset) || !/^(USDT|USDC)$/.test(quoteAsset) ||
+    if (!allowedProviders.length || !/^[A-Z0-9]{2,20}$/.test(baseAsset) || !/^(USDT|USDC|FDUSD|EUR|BTC)$/.test(quoteAsset) ||
       providers.length === 0 || providers.length > 5 || providers.some((provider) => !allowedProviders.includes(provider as CryptoStreamingProviderId))) {
       return NextResponse.json({ error: "Invalid public exchange market stream subscription" }, { status: 400 });
     }
