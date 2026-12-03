@@ -27,7 +27,7 @@ interface ProviderDirectory {
   load: (term: string) => Promise<DiscoveredMarketSymbol[]>;
 }
 
-const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-swap"]);
+const LIVE_FEED_PROVIDERS = new Set(["binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap"]);
 const BINANCE_QUOTES = [
   "USDT", "USDC", "FDUSD", "TUSD", "USDP", "BUSD", "USD", "EUR", "TRY", "BRL",
   "BTC", "ETH", "BNB", "FDUSD", "DAI", "AUD", "GBP", "JPY", "RUB", "BIDR",
@@ -82,7 +82,7 @@ function createResult(
       ? Boolean(process.env.ALPHA_VANTAGE_API_KEY) && process.env.ALPHA_VANTAGE_USAGE === "personal" &&
         (productType === "equity" || productType === "etf" || productType === "forex")
       : quoteAsset === "USDT" && LIVE_FEED_PROVIDERS.has(providerId) &&
-      ((productType === "spot" && ["binance-spot", "bybit-spot", "okx-spot"].includes(providerId)) ||
+      ((productType === "spot" && ["binance-spot", "bybit-spot", "okx-spot", "bingx-spot"].includes(providerId)) ||
         (productType === "perpetual" && ["binance-usdm-futures", "bybit-linear", "okx-swap", "bingx-swap"].includes(providerId)));
   return {
     id: `${providerId}:${exchange}:${providerSymbol}`,
@@ -326,6 +326,22 @@ async function loadAlphaVantage(term: string): Promise<DiscoveredMarketSymbol[]>
   });
 }
 
+async function loadBingxSpot(): Promise<DiscoveredMarketSymbol[]> {
+  const payload = record(await fetchJson("https://open-api.bingx.com/openApi/spot/v1/common/symbols"));
+  if (payload?.code !== 0) throw new Error("BingX returned an unsuccessful Spot instrument directory response");
+  const data = record(payload.data);
+  return records(data?.symbols).flatMap((item) => {
+    const symbol = text(item.symbol);
+    const status = item.status;
+    if (!symbol || status !== 1) return [];
+    const match = /^([A-Z0-9]{2,20})-([A-Z]{3,5})$/.exec(symbol);
+    const base = match?.[1];
+    const quote = match?.[2];
+    if (!base || !quote) return [];
+    return [createResult("bingx-spot", "BINGX", symbol, base, quote, "spot")];
+  });
+}
+
 async function loadBingx(): Promise<DiscoveredMarketSymbol[]> {
   const payload = record(await fetchJson("https://open-api.bingx.com/openApi/swap/v2/quote/contracts"));
   if (payload?.code !== 0) throw new Error("BingX returned an unsuccessful contract directory response");
@@ -345,6 +361,7 @@ const PROVIDER_DIRECTORIES: readonly ProviderDirectory[] = [
   { providerId: "bybit-spot", exchange: "BYBIT", load: loadBybitSpot },
   { providerId: "okx-spot", exchange: "OKX", load: () => loadOkx("SPOT") },
   { providerId: "okx-swap", exchange: "OKX", load: () => loadOkx("SWAP") },
+  { providerId: "bingx-spot", exchange: "BINGX", load: loadBingxSpot },
   { providerId: "bingx-swap", exchange: "BINGX", load: loadBingx },
 ];
 

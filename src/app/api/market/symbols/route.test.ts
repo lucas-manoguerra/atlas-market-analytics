@@ -39,6 +39,8 @@ describe("market symbol directory", () => {
         payload = { code: "0", data: [{ instId: "BTC-USDT", baseCcy: "BTC", quoteCcy: "USDT", state: "live" }] };
       } else if (url.includes("www.okx.com")) {
         payload = { code: "0", data: [{ instId: "BTC-USDT-SWAP", ctValCcy: "BTC", state: "live" }] };
+      } else if (url.includes("open-api.bingx.com") && url.includes("/openApi/spot/")) {
+        payload = { code: 0, data: { symbols: [{ symbol: "BTC-USDT", status: 1 }] } };
       } else {
         payload = { code: 0, data: [{ symbol: "BTC-USDT", asset: "BTC", currency: "USDT", status: 1 }] };
       }
@@ -53,9 +55,9 @@ describe("market symbol directory", () => {
     };
 
     expect(response.status).toBe(200);
-    expect(payload.totalMatches).toBe(7);
+    expect(payload.totalMatches).toBe(8);
     expect(payload.results.map((item) => item.providerId)).toEqual(expect.arrayContaining([
-      "binance-spot", "binance-usdm-futures", "bybit-linear", "bybit-spot", "okx-spot", "okx-swap", "bingx-swap",
+      "binance-spot", "binance-usdm-futures", "bybit-linear", "bybit-spot", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap",
     ]));
     expect(payload.results.find((item) => item.providerId === "bingx-swap")).toMatchObject({
       ticker: "BTCUSDT.P",
@@ -64,7 +66,7 @@ describe("market symbol directory", () => {
     expect(payload.results.find((item) => item.providerId === "okx-swap")?.ticker).toBe("BTC-USDT-SWAP");
     expect(payload.results.find((item) => item.providerId === "bybit-spot")).toMatchObject({ feedAvailable: true, feedLabel: "LIVE" });
     expect(payload.results.find((item) => item.providerId === "okx-spot")).toMatchObject({ feedAvailable: true, feedLabel: "LIVE" });
-    expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(7);
+    expect(payload.results.filter((item) => item.feedAvailable)).toHaveLength(8);
   });
 
   it("marks non-canonical USDT instruments as chartable across all public exchange adapters", async () => {
@@ -83,6 +85,8 @@ describe("market symbol directory", () => {
         payload = { code: "0", data: [{ instId: "DOGE-USDT", baseCcy: "DOGE", quoteCcy: "USDT", state: "live" }] };
       } else if (url.hostname === "www.okx.com") {
         payload = { code: "0", data: [{ instId: "DOGE-USDT-SWAP", ctValCcy: "DOGE", state: "live" }] };
+      } else if (url.hostname === "open-api.bingx.com" && url.pathname.includes("/spot/")) {
+        payload = { code: 0, data: { symbols: [{ symbol: "DOGE-USDT", status: 1 }] } };
       } else {
         payload = { code: 0, data: [{ symbol: "DOGE-USDT", asset: "DOGE", currency: "USDT", status: 1 }] };
       }
@@ -94,12 +98,38 @@ describe("market symbol directory", () => {
     const payload = await response.json() as { results: Array<{ providerId: string; providerSymbol: string; baseAsset: string; quoteAsset: string; feedAvailable: boolean; feedLabel: string }> };
 
     expect(response.status).toBe(200);
-    expect(payload.results).toHaveLength(7);
+    expect(payload.results).toHaveLength(8);
     expect(payload.results.every((item) => item.feedAvailable && item.feedLabel === "LIVE")).toBe(true);
     expect(payload.results.every((item) => item.baseAsset === "DOGE" && item.quoteAsset === "USDT")).toBe(true);
     expect(payload.results.map((item) => item.providerId)).toEqual(expect.arrayContaining([
-      "binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-swap",
+      "binance-spot", "binance-usdm-futures", "bybit-spot", "bybit-linear", "okx-spot", "okx-swap", "bingx-spot", "bingx-swap",
     ]));
+  });
+
+  it("keeps BingX Spot pairs with unsupported quote assets catalogue-only", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const payload = url.pathname.includes("/spot/")
+        ? { code: 0, data: { symbols: [
+            { symbol: "BTC-USDT", status: 1 },
+            { symbol: "BTC-USDC", status: 1 },
+            { symbol: "BTC-USDT-CLOSED", status: 0 },
+          ] } }
+        : { code: 0, data: [] };
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/market/symbols?q=BINGX%3ABTC"));
+    const payload = await response.json() as {
+      results: Array<{ providerId: string; providerSymbol: string; quoteAsset: string; feedAvailable: boolean; feedLabel: string }>;
+    };
+
+    expect(response.status).toBe(200);
+    expect(payload.results).toEqual([
+      expect.objectContaining({ providerId: "bingx-spot", providerSymbol: "BTC-USDT", quoteAsset: "USDT", feedAvailable: true, feedLabel: "LIVE" }),
+      expect.objectContaining({ providerId: "bingx-spot", providerSymbol: "BTC-USDC", quoteAsset: "USDC", feedAvailable: false, feedLabel: "CATALOG" }),
+    ]);
   });
 
   it("discovers Twelve Data equities and ETFs with provider-native exchange metadata", async () => {
@@ -324,7 +354,7 @@ describe("market symbol directory", () => {
 
     expect(response.status).toBe(200);
     expect(payload.results).toEqual([expect.objectContaining({ exchange: "BINGX", ticker: "BTCUSDT.P" })]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   it("paginates a provider directory without dropping the remaining symbols", async () => {
     const contracts = Array.from({ length: 101 }, (_, index) => ({
@@ -448,7 +478,7 @@ describe("market symbol directory", () => {
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: "All selected provider symbol directories are temporarily unavailable",
-      unavailableProviders: ["bingx-swap"],
+      unavailableProviders: ["bingx-spot", "bingx-swap"],
     });
   });
 
