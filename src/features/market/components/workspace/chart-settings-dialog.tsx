@@ -6,6 +6,24 @@ import { getChartTimeZones } from "../chart-time-formatters";
 
 const AVAILABLE_TIME_ZONES = getChartTimeZones();
 
+const DEFERRED_CATEGORY_DETAILS = {
+  trading: {
+    title: "Trading",
+    summary: "Atlas currently provides read-only public market data. Broker order entry, position management and paper-trading execution are not implemented.",
+    capability: "The Trading Panel tab is a layout scaffold only; no order, account or position state is connected to the chart.",
+  },
+  alerts: {
+    title: "Alerts",
+    summary: "An alert-rule engine, trigger evaluation and notification delivery are not implemented yet.",
+    capability: "The Alert toolbar action is an informational placeholder. No alert settings can be applied or persisted.",
+  },
+  events: {
+    title: "Events",
+    summary: "No earnings, dividends or economic-calendar event feed is connected to the chart.",
+    capability: "There are no event markers or event-overlay preferences available to configure.",
+  },
+} as const;
+
 const CATEGORIES: Array<{ id: ChartSettingsCategory; label: string }> = [
   { id: "symbol", label: "Symbol" },
   { id: "statusLine", label: "Status line" },
@@ -291,8 +309,11 @@ export function ChartSettingsDialog({ draft, persistenceWarning, onChange, onApp
               </div>
             ) : (
               <div className="chart-settings-placeholder">
-                <h3>{CATEGORIES.find((category) => category.id === activeCategory)?.label}</h3>
-                <p>This category will be enabled in a later configuration stage. Atlas will only expose controls connected to real chart capabilities.</p>
+                <span className="chart-settings-placeholder-status">NOT IMPLEMENTED</span>
+                <h3>{DEFERRED_CATEGORY_DETAILS[activeCategory as keyof typeof DEFERRED_CATEGORY_DETAILS].title}</h3>
+                <p>{DEFERRED_CATEGORY_DETAILS[activeCategory as keyof typeof DEFERRED_CATEGORY_DETAILS].summary}</p>
+                <small>{DEFERRED_CATEGORY_DETAILS[activeCategory as keyof typeof DEFERRED_CATEGORY_DETAILS].capability}</small>
+                <p className="chart-settings-placeholder-note">No controls are shown until Atlas has a real capability to configure. This category remains part of the versioned settings model for future extension.</p>
               </div>
             )}
           </section>
