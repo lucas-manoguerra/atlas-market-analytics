@@ -184,11 +184,11 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
   return (
     <Modal.Root state={modalState}>
       <Modal.Trigger className="symbol-dialog-trigger" aria-hidden="true" tabIndex={-1}><span /></Modal.Trigger>
-      <Modal.Backdrop className="symbol-dialog-backdrop" isDismissable>
-        <Modal.Container className="symbol-dialog-container" placement="top" scroll="inside">
-          <Modal.Dialog className="symbol-dialog" aria-label="Search Symbol">
-            <Modal.Body className="symbol-dialog-body">
-              <label className="symbol-dialog-search">
+      <Modal.Backdrop className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-4 pb-6 pt-[clamp(28px,10vh,110px)] backdrop-blur-[2px]" isDismissable>
+        <Modal.Container className="symbol-dialog-container mx-auto" placement="top" scroll="inside">
+          <Modal.Dialog className="symbol-dialog flex w-full max-h-[min(76vh,760px)] flex-col overflow-hidden rounded-[20px] border border-[#3a3f4b] bg-[#1e222d] text-[#e5e8ef] shadow-[0_18px_60px_rgba(0,0,0,.48)] light:border-[#d0d5dd] light:bg-white light:text-[#344054] light:shadow-[0_18px_60px_rgba(16,24,40,.2)]" aria-label="Search Symbol">
+            <Modal.Body className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+              <label className="mx-[13px] my-[10px] flex h-[42px] shrink-0 items-center gap-[9px] rounded-[11px] border border-[#424957] bg-[#131722] px-[10px] text-[#858b98] focus-within:border-[#2962ff] light:border-[#d0d5dd] light:bg-white light:text-[#667085]">
                 <Search size={16} aria-hidden="true" />
                 <span className="sr-only">Search symbol or exchange</span>
                 <Input
@@ -200,18 +200,18 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
-                  className="symbol-search-input"
+                  className="h-full min-w-0 flex-1 rounded-[10px] border-0 bg-transparent text-[11px] text-[#e2e5ec] shadow-none outline-none placeholder:text-[#707684] focus:border-0 focus:outline-none focus:ring-0 light:text-[#1d2939] light:placeholder:text-[#98a2b3]"
                 />
                 <kbd>ESC</kbd>
               </label>
-              <nav className="symbol-dialog-categories" aria-label="Filter symbol categories">
+              <nav className="flex min-h-[38px] shrink-0 items-center gap-[5px] overflow-x-auto overflow-y-hidden border-b border-[#303744] px-[13px] pb-[9px] [scrollbar-width:thin] light:border-[#e4e7ec]" aria-label="Filter symbol categories">
                 {categories.map((item) => (
                   <Button
                     type="button"
                     key={item}
                     size="sm"
                     variant={category === item ? "secondary" : "ghost"}
-                    className={category === item ? "symbol-category-chip active" : "symbol-category-chip"}
+                    className={`h-[25px] min-h-[25px] shrink-0 rounded-full border px-2 text-[9px] ${category === item ? "border-[#8db1ff] bg-[#e8eef8] text-[#1849a9]" : "border-[#3a4250] bg-[#252a36] text-[#b5b9c3] hover:bg-[#343a48] hover:text-[#f1f3f8] light:border-[#e4e7ec] light:bg-[#f9fafb] light:text-[#475467] light:hover:bg-[#eef2f6] light:hover:text-[#1d2939]"}`}
                     aria-pressed={category === item}
                     onPress={() => setCategory(item)}
                   >
@@ -221,10 +221,10 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                   </Button>
                 ))}
               </nav>
-              <div className="symbol-dialog-section-label">
+              <div className="min-h-[23px] shrink-0 px-[15px] pb-[6px] pt-2 text-[8px] font-bold tracking-[.1em] text-[#828896] light:text-[#667085]">
                 SYMBOLS · {filteredResults.length}{loading ? " · UPDATING" : ""} · PROVIDER DIRECTORIES
               </div>
-              <div className="symbol-dialog-results" role="listbox" aria-label="Symbol search results">
+              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[7px] pb-[7px] [scrollbar-gutter:stable]" role="listbox" aria-label="Symbol search results">
                 {filteredResults.map((result) => {
                   const canSelect = marketInstrument(result) !== null;
                   return (
@@ -233,32 +233,32 @@ export function SymbolSearchDialog({ onClose }: SymbolSearchDialogProps) {
                       role="option"
                       aria-selected="false"
                       aria-disabled={!canSelect}
-                      className={canSelect ? "symbol-result-row" : "symbol-result-row discovery-only"}
+                      className={`grid min-h-12 w-full grid-cols-[27px_minmax(0,1fr)_75px_55px] items-center gap-2.5 rounded px-[9px] py-[5px] text-left hover:bg-[#2a2e39] focus-visible:bg-[#2a2e39] light:hover:bg-[#f2f4f7] light:focus-visible:bg-[#f2f4f7] disabled:cursor-not-allowed disabled:opacity-55 ${canSelect ? "cursor-pointer" : "cursor-not-allowed"}` }
                       key={result.id}
                       onClick={() => selectResult(result)}
                       disabled={!canSelect}
                       title={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "Load periodic market data" : result.feedLabel === "DELAYED" ? "Load delayed market data" : canSelect ? "Load live market data" : "Discovered in the public catalogue; live chart feed is not connected yet"}
                     >
-                      <span className="symbol-result-icon crypto" aria-hidden="true">{result.baseAsset.slice(0, 1)}</span>
-                      <span className="symbol-result-name">
-                        <strong>{result.ticker}</strong>
-                        <small>{result.name} · {PRODUCT_LABELS[result.productType]}</small>
+                      <span className={`grid size-[25px] place-items-center rounded-full text-[10px] font-bold ${result.category === "Equity" ? "bg-[#3a3b43] text-[#e1e2e8] light:bg-[#eef2f6] light:text-[#475467]" : result.category === "Forex" ? "bg-[#433448] text-[#e6d3f5] light:bg-[#f4ebff] light:text-[#6941c6]" : "bg-[#293d5f] text-[#c4d9ff] light:bg-[#e8eef8] light:text-[#1849a9]"}`} aria-hidden="true">{result.baseAsset.slice(0, 1)}</span>
+                      <span className="flex min-w-0 flex-col gap-[3px]">
+                        <strong className="text-[10px] text-[#e2e5ec] light:text-[#1d2939]">{result.ticker}</strong>
+                        <small className="overflow-hidden text-ellipsis whitespace-nowrap text-[9px] text-[#8b909d] light:text-[#667085]">{result.name} · {PRODUCT_LABELS[result.productType]}</small>
                       </span>
-                      <span className="symbol-result-market">{result.exchange || result.marketRegion || result.providerId.toUpperCase()}</span>
-                      <span className={result.feedLabel === "EOD" || result.feedLabel === "PERIODIC" ? "symbol-result-exchange eod" : result.feedLabel === "DELAYED" ? "symbol-result-exchange delayed" : canSelect ? "symbol-result-exchange live" : "symbol-result-exchange"}>
+                      <span className="text-[9px] text-[#a4a9b4] light:text-[#667085]">{result.exchange || result.marketRegion || result.providerId.toUpperCase()}</span>
+                      <span className="text-right text-[8px] text-[#757b89]">
                         {result.feedLabel ?? (canSelect ? "LIVE" : "CATALOG")}
                       </span>
                     </button>
                   );
                 })}
                 {!loading && filteredResults.length === 0
-                  ? <div className="symbol-empty">No symbols match this search. Check the exchange prefix or try another ticker.</div>
+                  ? <div className="p-[25px] text-center text-[11px] text-[#9ca1ad] light:text-[#667085]">No symbols match this search. Check the exchange prefix or try another ticker.</div>
                   : null}
                 {loading && filteredResults.length === 0
-                  ? <div className="symbol-empty">Searching public exchange directories…</div>
+                  ? <div className="p-[25px] text-center text-[11px] text-[#9ca1ad] light:text-[#667085]">Searching public exchange directories…</div>
                   : null}
                 {nextOffset !== null ? (
-                  <Button type="button" className="symbol-load-more" variant="ghost" onPress={loadMore} isDisabled={loadingMore}>
+                  <Button type="button" className="text-[#8db1ff] light:text-[#1849a9]" variant="ghost" onPress={loadMore} isDisabled={loadingMore}>
                     {loadingMore ? "Loading…" : "Load more symbols"}
                   </Button>
                 ) : null}
